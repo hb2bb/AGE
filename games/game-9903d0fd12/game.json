@@ -1,0 +1,18 @@
+{
+  "title": "雷暴天翼",
+  "controls": "单指拖动移动，自动开火。拾取蓝色晶体强化火力，擦过敌弹充能，满能量后双击释放雷暴。键盘 WASD 或方向键移动，空格释放雷暴。每章3条命，仅中央白点受击。",
+  "palette": [
+    "#102444",
+    "#50F4FF",
+    "#FF536C"
+  ],
+  "config": {
+    "seed": 731,
+    "lives": 3,
+    "waveSeconds": 28
+  },
+  "template": "agent",
+  "scene": "canvas",
+  "protocol": 2,
+  "id": "game-9903d0fd12"
+}
