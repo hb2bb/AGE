@@ -141,3 +141,43 @@ h3{font-size:14px;color:#c7b3fa;margin:12px 0 4px}
 #aiResult.warn,#forgetKey{color:#ffad9d}
 #forgetKey{font-size:13px}
 @media(max-width:430px){#ai .models{grid-template-columns:1fr;gap:0}}
+
+/* Shared arcade */
+#hall{color:#a4efd9;background:#6ce0bc0c}
+#hall:hover{background:#6ce0bc20}
+.notice{font-size:12px;line-height:1.5;margin:9px 4px 0;color:#abaabb}
+#arcade{width:min(940px,94vw);max-height:90dvh;overflow:hidden}
+#arcade[open],#cabinet[open]{display:flex;flex-direction:column}
+#creator{font-size:12px;color:var(--mint);margin-left:14px;border-radius:6px;padding:2px 8px;background:#60dbb618}
+.hallBar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 10px}
+#findGame{font:inherit;font-size:14px;padding:8px 13px;border:1px solid #42424c;border-radius:9px;background:#101015;color:var(--text);width:230px}
+#findGame:focus{outline:1px solid var(--lav)}
+#hallInfo,.empty{color:#acabba;font-size:13px;line-height:1.6}
+#cards{margin-top:15px;display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:2px}
+.hallCard{display:flex;gap:13px;justify-content:flex-start;text-align:left;min-height:105px;background:#24242e;border:1px solid #363643;border-radius:13px;padding:12px}
+.hallCard:enabled:hover{background:#2e2a3b;border-color:#a086dd}
+.hallCard:disabled{opacity:.85}
+.hallCard:disabled small{color:#ffbc94}
+.hallCard i{color:var(--lav);width:15px}
+.hallCard svg{width:100%;height:100%}
+.badge{flex:none;width:72px;height:78px;border-radius:8px;image-rendering:pixelated;object-fit:cover;cursor:inherit;touch-action:auto}
+.cardBody{min-width:0;flex:1}
+.cardBody>*{display:block;font-size:12px;line-height:1.7;color:#a9a8bd;overflow:hidden;text-overflow:ellipsis}
+.cardBody small{color:#86dec9}
+.cardBody .service{color:#c4b0ff}
+.cardBody strong{font-size:16px;font-weight:600;margin:3px 0;color:#f3f2ff}
+.empty,.nextPage{grid-column:1/-1}
+#cabinet{width:min(500px,95vw);padding:12px 17px;overflow:hidden;max-height:97dvh}
+#cabinet .title{gap:6px}
+#playTitle{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cabinetScreen{position:relative;margin:10px auto 0;aspect-ratio:9/16;width:min(100%,calc((95dvh - 145px)*.5625));background:#101015;border-radius:10px;overflow:hidden}
+#publicCover{position:absolute;inset:0;background:#100e22ee;white-space:pre-wrap;overflow-wrap:anywhere;padding:18px}
+#playHint{font-size:13px;color:#bcbcca;margin:10px 4px 0;max-height:65px;overflow-y:auto;overflow-wrap:anywhere}
+@media(max-width:960px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}.mast{gap:6px}.mast .brand span{display:none}}
+@media(max-width:780px){#hall{padding:0 8px}#hall span{display:none}#name{max-width:24vw}.hallBar{flex-wrap:wrap}#findGame{width:100%}#draftMark{padding:2px 4px}}
+@media(max-width:620px){#cards{grid-template-columns:1fr}.hallCard{min-height:88px}.badge{height:66px}#arcade{padding:15px}.hallBar{margin-top:12px}}
+@media(max-width:420px){.mast .brand{display:none}#switch{padding:0 3px}#new{padding:0 8px}#name{max-width:22vw}.mast{padding:0 7px;gap:3px}}
+#identity{font-size:13px;color:#bbbaca;overflow-y:auto;max-height:34dvh;overflow-wrap:anywhere}
+#identity input{width:min(190px,60%);height:36px;background:#101015;border:1px solid #42424c;border-radius:8px;color:var(--text);padding:0 11px}
+#identity button{height:36px}
+#creator:hover{background:#60dbb626}

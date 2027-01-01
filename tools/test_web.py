@@ -18,6 +18,10 @@ def main():
         age.OUT=Path(tmp)/"build"
         shutil.copytree(root/"games/star-candy",age.GAMES/"star-candy")
         dialog.ask=respond
+        def review(op,message,*args):
+            if message=="无关话题测试":
+                raise webstudio.topic.Rejected("这里只讨论游戏创作。")
+        webstudio.topic.review=review
         with webstudio.Studio(0) as server:
             threading.Thread(target=server.serve_forever,daemon=True).start()
             try:

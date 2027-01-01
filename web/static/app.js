@@ -31,9 +31,9 @@ function icon(name){
   return i;
 }
 document.querySelectorAll("[data-icon]").forEach(i=>i.replaceWith(icon(i.dataset.icon)));
-let abi,library=[],player,pkg,draft="",concept="",brief={},rounds=0,history=[],qa,mode="discuss",busy=false;
+let abi,library=[],player,pkg,draft="",concept="",brief={},rounds=0,history=[],mode="discuss",busy=false;
 const labels={idea:"核心创意",play:"玩法与规则",controls:"操作方式",flow:"目标与进程",visual:"美术与动画",audio:"声音设计",notes:"其他要求"};
-const stages={start:"正在处理",discuss:"正在整理创意",generate:"正在编写游戏",simulation:"正在实现玩法和回放",presentation:"正在制作美术、动画和音效",repair:"正在修复验证问题",test:"正在进行多组试玩",validate:"正在验证游戏与回放"};
+const stages={review:"DeepSeek 正在审核游戏话题",start:"正在处理",discuss:"正在整理创意",generate:"正在编写游戏",simulation:"正在实现玩法和回放",presentation:"正在制作美术、动画和音效",repair:"正在修复验证问题",test:"正在进行多组试玩",validate:"正在验证游戏与回放"};
 let toastTimer;
 function toast(text){
   $("toast").hidden=false;$("toast").textContent=text;
@@ -47,7 +47,8 @@ async function api(op,data={}){
 }
 function lock(value){
   busy=value;
-  for(const id of ["library","switch","new","send","apply","save","discard","mode","test","visualTest","connection"])$(id).disabled=value;
+  for(const id of ["hall","library","switch","new","send","apply","save","discard","mode","test","visualTest","connection"])$(id).disabled=value;
+  if(!admin)$("connection").disabled=true;
   $("working").hidden=!value;
   $("progress").textContent=stages.start+"…";
 }
@@ -138,7 +139,7 @@ function status(){
   $("game").dataset.result=p.result;
 }
 function showGame(next){
-  pkg=next;qa=null;
+  pkg=next;
   for(const id of ["tools","arena","help"])$(id).hidden=!pkg;
   $("blueprint").hidden=!!pkg;
   $("name").textContent=pkg?pkg.game.title:brief.title||"新创意";
@@ -176,12 +177,13 @@ async function run(op,visual=false){
   const msg=$("message").value.trim();
   if(!msg&&op==="discuss")return $("message").focus();
   tab(false);
-  const request={game:pkg?.game.id||"",revision:pkg?.revision,draft,concept,brief,history,rounds};
+  const request={game:pkg?.game.id||"",revision:pkg?.revision,draft,concept,brief,rounds};
+  const previousHistory=history;
   if(op==="playtest")request.visual=visual;
   if(op==="author"||op==="generate"||op==="discuss"){
     request.expectedProvider=aiConfig.provider;
     request.message=msg||(pkg?"根据讨论方案完成修改":"按当前方案生成完整游戏");
-    if(op==="author"){request.state=player.summary;request.qa=qa}
+    if(op==="author")request.state=player.summary
     $("log").querySelector(".hints")?.remove();
     say("我",request.message);$("message").value="";
   }
@@ -194,7 +196,6 @@ async function run(op,visual=false){
       if(!pkg)$("name").textContent=brief.title||"新创意";
       renderPlan();
     }
-    if(data.report)qa=data.report;
     if(data.pkg){
       draft=data.draft||"";brief={};concept="";rounds=0;
       showGame(data.pkg);setMode(draft?"author":"discuss");
@@ -209,10 +210,11 @@ async function run(op,visual=false){
       const estimate=data.estimatedUsd!=null?" · 约 US$"+data.estimatedUsd.toFixed(4):data.estimatedCny?" · 约 ¥"+data.estimatedCny.join("–"):"";
       say("本地工具",data.usage.length+" 次 "+aiNames[aiConfig.provider]+" 请求 · "+tokens.toLocaleString()+" tokens"+estimate,false);
     }
+    if(data.pkg&&["generate","author"].includes(op))toast("已加入游戏大厅，生成记录已保存");
     if(data.pkg&&matchMedia("(max-width:780px)").matches)window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){
     if(request.message){
-      history=request.history;
+      history=previousHistory;
       if(!$("message").value)$("message").value=msg;
     }
     delete sessionStorage.ageTask;
@@ -279,7 +281,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("modes").hidden=$("menu").hidden=true;$("stage").classList.remove("expanded")}});
 $("chatTab").onclick=()=>tab(false);$("planTab").onclick=()=>tab(true);
 $("new").onclick=()=>{start(null);$("message").focus()};
-$("discard").onclick=()=>{select({game:sessionStorage.game||"star-candy",kind:"saved"})};
+$("discard").onclick=()=>{if(sessionStorage.game)select({game:sessionStorage.game,kind:"saved"});else start(null)};
 $("send").onclick=submit;$("test").onclick=()=>run("playtest");
 $("visualTest").onclick=()=>run("playtest",true);
 $("apply").onclick=()=>run(pkg?"author":"generate");$("save").onclick=()=>run("commit");
@@ -287,7 +289,7 @@ $("message").oninput=updateActions;
 $("message").onkeydown=e=>{
   if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}
 };
-let aiConfig;
+let aiConfig,admin=false;
 const presets={"deepseek-flash":"DeepSeek Flash","deepseek-v4-pro":"DeepSeek V4 Pro"};
 for(const id of ["chatModel","codeModel"])for(const [model,label] of Object.entries(presets))$(id).add(new Option(label,model));
 const aiNames={openai:"Astra 6.3 · 中",deepseek:"DeepSeek",codex_api:"Codex API",codex:"Codex CLI"};
@@ -298,7 +300,7 @@ function connection(data){
     service==="openai"?aiConfig.openaiSaved||aiConfig.openaiEnv:
     data.codex&&(service==="codex"||aiConfig.codexSaved||aiConfig.codexEnv);
   $("connection").classList.toggle("ready",!!ready);
-  $("connection").replaceChildren(el("b"),aiNames[service]+(ready?"":" · 未配置")+" · AI 设置");
+  $("connection").replaceChildren(el("b"),aiNames[service]+(ready?"":" · 未配置")+(admin?" · AI 设置":" · 工作台共享"));
 }
 function aiFields(){
   const service=$("provider").value;
@@ -319,7 +321,7 @@ function aiFields(){
   $("aiResult").textContent="";
 }
 async function openAISettings(){
-  if(busy||$("ai").open)return;
+  if(!admin||busy||$("ai").open)return;
   try{
     connection(await api("aiStatus"));
     $("provider").value=aiConfig.provider;
@@ -369,6 +371,15 @@ async function init(){
   lock(true);
   try{
     const data=await api("init");abi=data.abi;library=data.items;
+    if(!data.creatorId){
+      $("notice").textContent="旧服务仍在运行。请重新打开 Web.cmd 或 Web.command 进入带话题审核的游戏大厅。";
+      $("message").disabled=true;
+      return;
+    }
+    admin=data.admin;
+    $("creator").textContent=data.creator+" ▾";
+    $("identityHelp").textContent="本机创作者编号 "+data.creatorId+"，身份保存在当前浏览器。恢复旧身份时，在 AGE 目录执行 Web.cmd --recover 旧编号（macOS 源码使用 python3 agent/webstudio.py --recover 旧编号）。输入恢复码后，旧浏览器身份失效，当前页面会刷新。";
+    $("notice").title="发送时，DeepSeek 会审核本轮消息、方案、作品名和近期对话。生成与修改通过验证后会自动共享可玩版本，含运行代码，不含对话。";
     player=new Player($("game"),abi,"/vm.js",status);
     connection(data);
     const saved=library.filter(x=>x.kind==="saved");
@@ -390,6 +401,6 @@ async function init(){
     if(player&&!pkg)start(null);
     toast(e.message);
   }
-  finally{lock(false);updateActions()}
+  finally{if(!$("message").disabled){lock(false);updateActions()}else $("working").hidden=true}
 }
 init().then(()=>{if(location.hash==="#ai")openAISettings()});

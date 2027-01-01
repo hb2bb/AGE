@@ -6,7 +6,7 @@ Windows x64 本地游戏工作台，基于 Godot 4.8、QuickJS 和 Python 3.12�
 
 ## 浏览器工作台
 
-双击 Windows 的 Web.cmd 或 Mac 的 Web.command。使用浏览器讨论创意、制作、修改和试玩 Agent 作品。右侧「…」可以导出离线 HTML 游戏。[网页使用说明](docs/web.md)
+双击 Windows 的 Web.cmd 或 Mac 的 Web.command。使用浏览器讨论创意、制作、修改和试玩 Agent 作品。验证通过的网页作品自动进入本机「游戏大厅」，在「我的生成记录」可试玩历次版本。网页创作需要额外配置 DeepSeek 进行话题审核。右侧「…」可以导出离线 HTML 游戏。[网页使用说明](docs/web.md)
 
 ## 桌面版
 

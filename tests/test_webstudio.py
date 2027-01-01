@@ -28,6 +28,7 @@ class BrowserTest(unittest.TestCase):
         self.enterContext(patch.object(age,"OUT",root/"build"))
         self.enterContext(patch.object(dialog,"ask",side_effect=respond))
         age.GAMES.mkdir()
+        self.review=self.enterContext(patch.object(web.topic,"review"))
 
     def test_http(self):
         with patch.object(web.sdk,"codex_path",return_value=None):

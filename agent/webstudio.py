@@ -1,5 +1,7 @@
 """Loopback-only browser workbench. The browser runs games in QuickJS WASM."""
 import argparse
+from http.cookies import SimpleCookie
+import sqlite3
 import http.client
 import json
 import secrets
@@ -8,13 +10,13 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 if __package__:
-    from . import age, creative, dialog, js_worker, sdk, workspace, provider
+    from . import age, creative, dialog, js_worker, sdk, workspace, provider, hall, topic
 else:
-    import age, creative, dialog, js_worker, sdk, workspace, provider
+    import age, creative, dialog, js_worker, sdk, workspace, provider, hall, topic
 
 ROOT = age.ROOT / "web/static"
 FILES = {"index.html":"text/html","studio.css":"text/css","app.js":"text/javascript",
-         "export.js":"text/javascript","player.js":"text/javascript","vm.js":"text/javascript","license.txt":"text/plain",
+         "hall.js":"text/javascript","export.js":"text/javascript","player.js":"text/javascript","vm.js":"text/javascript","license.txt":"text/plain",
          "logo.svg":"image/svg+xml"}
 ABI = {"base": js_worker.BASE, "sim": js_worker.SIM, "view": js_worker.VIEW}
 
@@ -37,7 +39,7 @@ def playable(pkg):
                 replay=pkg["replay"],revision=age.content.digest(pkg))
 
 
-def library():
+def saved_games():
     items=[]
     for d in age.GAMES.iterdir():
         if not d.is_dir():
@@ -49,7 +51,11 @@ def library():
                                   detail=manifest["controls"],order=(d/"game.json").stat().st_mtime))
         except (ValueError,TypeError,OSError,KeyError,AttributeError):
             continue
-    return sorted(items,key=lambda r:-r["order"])+workspace.shelf(age)["items"]
+    return sorted(items,key=lambda r:-r["order"])
+
+
+def library():
+    return saved_games()+workspace.shelf(age)["items"]
 
 
 def job(req,notify):
@@ -83,22 +89,31 @@ def _job(req,notify):
     elif op in ("discuss","generate","author","commit"):
         message=req.get("message","").strip()
         age.check(len(message)<=1200,"请将本轮消息控制在 1200 字以内")
-        history=req.get("history",[])
-        age.check(isinstance(history,list),"无效对话")
-        history=[dict(role=h["role"][:20],text=h["text"][:1400]) for h in history[-8:]]
-        call=dict(op=op,message=message,history=history)
+        call=dict(op=op,message=message)
         current=None
         if op=="generate":
             age.check(not game and not draft,"请新建创意后生成")
         if game:
             current=read_project(game,draft)
             age.check(req.get("revision")==age.content.digest(current),"项目已更改，请从「我的游戏」重新打开。")
-        if op=="discuss":
-            notify("discuss")
+        if op!="commit":
             brief=creative.validate_brief(req.get("brief",{}))
             token=req.get("concept","")
+            # Trust only previously persisted conversation, never a browser-supplied transcript.
+            previous={}
             if token:
-                workspace.record(age,"concepts",token)
+                previous=age.read(workspace.record(age,"concepts",token))
+            elif draft:
+                previous=age.read(workspace.record(age,"drafts",draft)).get("memory",{})
+            elif game:
+                previous=workspace.memory(age,game)
+            call["history"]=previous.get("history",[])[-8:]
+            age.check(message or (op=="generate" and brief),"请描述你的游戏创意。")
+            age.check(current or op!="author","缺少游戏项目")
+            notify("review")
+            topic.review(op,message,brief,call["history"],current["game"]["title"] if current else "")
+        if op=="discuss":
+            notify("discuss")
             def discuss(payload,**kwargs):
                 if current:
                     g=current["game"]
@@ -112,13 +127,12 @@ def _job(req,notify):
                 workspace.put(age,path,dict(mem,project=game,sourceDraft=draft))
             return dict(result,rounds=mem["rounds"],history=mem["history"])
         if op=="generate":
-            data=dialog.dispatch(dict(call,brief=req.get("brief",{}),staged=True),notify)
+            data=dialog.dispatch(dict(call,brief=brief,staged=True),notify)
         else:
             age.check(current and (draft if op=="commit" else message),"缺少草稿或需求")
             if op=="author":
-                plan=creative.validate_brief(req.get("brief",{}))
-                if plan:
-                    call["brief"]=plan
+                if brief:
+                    call["brief"]=brief
                 if req.get("qa"):
                     call["qa"]=req["qa"]
                 call["frame"]=dict(state=req.get("state",{}))
@@ -136,15 +150,31 @@ class Studio(ThreadingHTTPServer):
         self.origin="http://127.0.0.1:"+str(self.server_port)
         self.lock=threading.Lock()
         self.task=None
+        self.results={}
+        self.hall=hall.Hall()
+        self.reports={}
         self.codex=bool(sdk.codex_path()) if provider.public()["provider"] in ("codex","codex_api") else False
 
-    def api(self,req):
+    def api(self,req,uid=hall.OWNER):
         op=req["op"]
         if op=="init":
-            return dict(abi=ABI,items=library(),codex=self.codex,ai=provider.public())
+            return dict(abi=ABI,items=self.hall.private(uid,library()),codex=self.codex,ai=provider.public(),
+                        creator=hall.name(uid),admin=uid==hall.OWNER,creatorId=uid)
+        if op in ("hall","records"):
+            personal=op=="records"
+            entries=self.hall.entries(uid,personal,[] if personal else saved_games())
+            return dict(items=entries)
+        if op=="arcade":
+            if req.get("entry"):
+                return dict(pkg=self.hall.play(uid,req["entry"]))
+            with self.hall.db() as db:
+                newer=db.execute("SELECT 1 FROM journal WHERE game=? AND status='ready' LIMIT 1",(req["game"],))
+                age.check(not newer.fetchone(),"大厅版本已更新，请重新打开大厅。")
+            return dict(pkg=playable(read_project(req["game"])))
         if op=="aiStatus":
             return dict(ai=provider.public(),codex=self.codex)
         if op in ("aiSave","aiTest","aiForget","aiQuota"):
+            age.check(uid==hall.OWNER,"只有本机作者可管理 AI 设置。")
             config=req.get("config")
             secret=req.get("key","")
             try:
@@ -164,31 +194,58 @@ class Studio(ThreadingHTTPServer):
             except OSError:
                 raise ValueError("无法写入本机 AI 设置。") from None
         if op=="library":
-            return dict(items=library())
+            return dict(items=self.hall.private(uid,library()))
+        self.hall.authorize(uid,req)
         if op=="load":
             return dict(pkg=playable(read_project(req["game"])))
         if op=="poll":
             with self.lock:
-                age.check(self.task and self.task["id"]==req["id"],"任务已结束，可在我的游戏中查看")
-                return self.task.copy()
+                result=self.results.get(uid)
+                age.check(result and result["id"]==req["id"],"任务已结束，可在我的游戏中查看")
+                return result.copy()
         age.check(op in ("resume","discuss","generate","author","commit","playtest"),"未知操作")
         with self.lock:
             age.check(not self.task or self.task.get("done"),"工作台正在处理另一项任务")
             ticket=secrets.token_hex(16)
+            service="" if op=="commit" else provider.selected()["provider"]
+            entry=self.hall.begin(uid,req,service)
             self.task=dict(id=ticket,stage="start",done=False)
-        threading.Thread(target=self.execute,args=(req,),daemon=True).start()
+            self.results[uid]=self.task
+            if len(self.results)>24:
+                oldest=next(k for k in self.results if k!=uid)
+                del self.results[oldest]
+                self.reports.pop(oldest,None)
+        threading.Thread(target=self.execute,args=(req,uid,entry),daemon=True).start()
         return dict(id=ticket)
 
-    def execute(self,req):
+    def execute(self,req,uid,entry):
         def progress(stage):
             with self.lock:
                 self.task["stage"]=stage
+        blocked=False
         try:
-            out=dict(data=job(req,progress))
-        except (ValueError,OSError,dialog.RequestError) as exc:
+            if req["op"]=="author":
+                # Reports are server output. Live HUD data contributes numeric state only.
+                report=self.reports.get(uid)
+                req["qa"]=report[1] if report and report[0]==req.get("revision") else None
+                state=req.get("state") or {}
+                req["state"]={k:v for k,v in list(state.items())[:50] if k.isidentifier()
+                              and len(k)<=50 and type(v) in (int,float,bool)}
+            data=job(req,progress)
+            if req["op"]=="playtest":
+                self.reports[uid]=(req.get("revision"),data["report"])
+            self.hall.finish(uid,entry,data)
+            out=dict(data=data)
+        except (ValueError,dialog.RequestError) as exc:
+            blocked=isinstance(exc,topic.Rejected)
             out=dict(error=str(exc)[:500])
         except Exception:
             out=dict(error="处理失败，请检查输入和本机运行环境，或从「我的游戏」恢复草稿。")
+        if "error" in out:
+            try:
+                self.hall.failed(entry,blocked)
+            except sqlite3.Error:
+                out=dict(error="生成记录写入失败，请检查本机存储空间。")
         with self.lock:
             self.task.update(out,done=True)
 
@@ -207,6 +264,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type",mime+"; charset=utf-8")
         self.send_header("Content-Length",str(len(body)))
         self.send_header("Cache-Control","no-store")
+        if getattr(self,"new_token",None):
+            self.send_header("Set-Cookie",f"{self.server.hall.cookie}={self.new_token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=31536000")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Referrer-Policy","no-referrer")
         self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
@@ -223,6 +282,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(404)
         self.send_response(200)
         self.send_header("X-AGE-Web","1")
+        self.send_header("X-AGE-Hall","1")
         self.end_headers()
 
     def do_GET(self):
@@ -242,7 +302,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond({},code=403)
             req=json.loads(body,parse_constant=lambda s:int(s))
             age.check(isinstance(req,dict),"请求格式错误")
-            self.respond(self.server.api(req))
+            cookies=SimpleCookie(self.headers.get("Cookie",""))
+            cookie=cookies.get(self.server.hall.cookie)
+            uid,self.new_token=self.server.hall.identify(cookie.value if cookie else "",req["op"]=="init")
+            if req["op"]=="recover":
+                with self.server.lock:
+                    age.check(not self.server.task or self.server.task["done"], "请等待当前创作完成。")
+                    self.new_token=self.server.hall.recover(req.get("code"))
+                return self.respond({"ok":True})
+            self.respond(self.server.api(req,uid))
+        except sqlite3.Error:
+            self.respond(dict(error="暂时无法读写游戏大厅，请检查本机存储。"),code=503)
         except (ValueError,KeyError,TypeError,OSError,RecursionError) as exc:
             self.respond(dict(error=str(exc)[:280]),code=400)
 
@@ -252,20 +322,34 @@ def main():
     p.add_argument("--port",type=int,default=8731)
     p.add_argument("--no-open",action="store_true")
     p.add_argument("--settings",action="store_true")
+    p.add_argument("--recover",type=int,metavar="CREATOR_ID",help="Issue a local one-use identity recovery code")
     args=p.parse_args()
+    if args.recover is not None:
+        try:
+            print("一次性恢复码，10 分钟内有效，请勿分享",hall.Hall().issue_code(args.recover))
+        except ValueError as exc:
+            p.error(str(exc))
+        return
     target="/#ai" if args.settings else "/"
     if not args.no_open and args.port:
-        conn=http.client.HTTPConnection("127.0.0.1",args.port,timeout=1)
-        try:
-            conn.request("HEAD","/")
-            if conn.getresponse().getheader("X-AGE-Web")=="1":
-                webbrowser.open("http://127.0.0.1:"+str(args.port)+target)
-                return
-        except (OSError,http.client.HTTPException):
-            pass
-        finally:
-            conn.close()
+        for port in ([8731,8732] if args.port==8731 else [args.port]):
+            args.port=port
+            conn=http.client.HTTPConnection("127.0.0.1",port,timeout=1)
+            try:
+                conn.request("HEAD","/")
+                res=conn.getresponse()
+                if res.getheader("X-AGE-Web")!="1":
+                    break
+                if res.getheader("X-AGE-Hall")=="1":
+                    webbrowser.open("http://127.0.0.1:"+str(port)+target)
+                    return
+            except (OSError,http.client.HTTPException):
+                break
+            finally:
+                conn.close()
     with Studio(args.port) as server:
+        with server.hall.db() as db:
+            db.execute("UPDATE journal SET status='interrupted' WHERE status='pending'")
         print("AGE Web Studio  "+server.origin+"/",flush=True)
         if not args.no_open:
             webbrowser.open(server.origin+target)

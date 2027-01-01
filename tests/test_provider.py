@@ -30,6 +30,7 @@ class ProviderTest(unittest.TestCase):
         self.fake="sk-"+"fakeForOfflineTest"*2
         self.enterContext(patch.dict(os.environ,DEEPSEEK_API_KEY=self.fake))
         self.cfg=dict(provider.DEFAULTS,provider="deepseek")
+        self.enterContext(patch.object(webstudio.topic,"review"))
         self.request=self.enterContext(patch.object(provider,"request"))
         self.enterContext(patch.object(dialog.sdk,"codex_path",return_value=None))
 

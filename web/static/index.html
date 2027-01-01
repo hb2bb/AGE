@@ -7,7 +7,7 @@
 <title>AGE Studio · 游戏创作</title>
 <link rel="icon" href="/logo.svg">
 <link rel="stylesheet" href="/studio.css">
-<script defer src="/player.js"></script><script defer src="/app.js"></script><script defer src="/export.js"></script>
+<script defer src="/player.js"></script><script defer src="/app.js"></script><script defer src="/export.js"></script><script defer src="/hall.js"></script>
 </head>
 <body>
 <header class="mast">
@@ -16,7 +16,8 @@
   <button id="switch" class="bare" title="切换项目"><i data-icon="pad"></i><span id="name">游戏工作台</span><i data-icon="down"></i></button>
   <span id="draftMark" hidden>草稿</span>
   <div class="spacer"></div>
-  <button class="bare" id="library"><i data-icon="folder"></i><span>我的游戏</span></button>
+  <button class="bare" id="hall" title="游戏大厅" aria-label="游戏大厅"><i data-icon="pad"></i><span>游戏大厅</span></button>
+  <button class="bare" id="library" aria-label="我的游戏"><i data-icon="folder"></i><span>我的游戏</span></button>
   <button class="primary" id="new"><i data-icon="plus"></i>新建游戏</button>
 </header>
 <main>
@@ -76,6 +77,7 @@
         <button id="send" class="primary" title="发送消息" aria-label="发送消息"><i data-icon="up"></i></button>
       </div>
     </div>
+    <div class="notice" id="notice">DeepSeek 审核游戏话题 · 验证通过后自动进入本机大厅</div>
     <div class="foot"><button id="connection" title="AI 设置"><b></b>AI 设置</button><span>Enter 发送 · Shift + Enter 换行</span></div>
   </div>
 </aside>
@@ -109,6 +111,30 @@
     <button class="outline" id="testKey">测试连接</button>
     <button class="primary" id="saveAI">保存设置</button>
   </div>
+</dialog>
+<dialog id="arcade" aria-labelledby="arcadeTitle">
+  <div class="title"><h2 id="arcadeTitle">游戏大厅</h2><button id="creator" title="查看创作者编号与恢复方法" aria-expanded="false" aria-controls="identity"></button><div class="spacer"></div><button class="icon" id="leaveHall" title="关闭大厅"><i data-icon="x"></i></button></div>
+  <div id="identity" hidden>
+    <p id="identityHelp"></p>
+    <input type="password" id="recoveryCode" placeholder="输入一次性恢复码" aria-label="一次性恢复码" maxlength="20" autocomplete="off">
+    <button class="outline" id="recover">恢复身份</button>
+    <p id="recoveryStatus" role="status"></p>
+  </div>
+  <div class="hallBar">
+    <div class="segment"><button id="latest">全部游戏</button><button id="journal">我的生成记录</button></div>
+    <input id="findGame" type="search" placeholder="搜索作品或作者" aria-label="搜索作品或作者" maxlength="80">
+  </div>
+  <div id="hallInfo" role="status"></div>
+  <div id="cards"></div>
+</dialog>
+<dialog id="cabinet" aria-labelledby="playTitle">
+  <div class="title"><h2 id="playTitle"></h2><div class="spacer"></div>
+    <button class="icon" id="playMute" title="静音"><i data-icon="volume"></i></button>
+    <button class="icon" id="playReset" title="重新开始"><i data-icon="reset"></i></button>
+    <button class="icon" id="backHall" title="返回大厅"><i data-icon="x"></i></button>
+  </div>
+  <div id="cabinetScreen"><canvas width="540" height="960" tabindex="0" id="publicGame" aria-label="大厅试玩"></canvas><button id="publicCover" hidden></button></div>
+  <p id="playHint"></p>
 </dialog>
 <dialog id="shelf">
   <div class="title"><h2>我的游戏</h2><button class="icon" id="close" title="关闭"><i data-icon="x"></i></button></div>

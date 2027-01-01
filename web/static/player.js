@@ -90,7 +90,7 @@ class Player {
       if(!/^[a-z0-9_+.-]{1,28}$/.test(name))return;
       if(ev.type==="keydown"){
         if(document.activeElement!==canvas&&document.activeElement!==document.body)return;
-        if(document.querySelector("dialog[open]"))return;
+        if(document.querySelector("dialog[open]")&&!canvas.closest("dialog[open]"))return;
         this.held.add(name);this.input("down:"+name);
       } else {
         if(!this.held.delete(name))return;
