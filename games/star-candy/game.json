@@ -1,0 +1,26 @@
+{
+  "template": "agent",
+  "protocol": 2,
+  "id": "star-candy",
+  "title": "星河糖坊",
+  "controls": "点选相邻糖果或滑动交换，破除五块冰晶并收集 42 颗糖。",
+  "scene": "canvas",
+  "palette": [
+    "#70F3D3",
+    "#FF6575",
+    "#FFE69D"
+  ],
+  "config": {
+    "seed": 42,
+    "target": 42,
+    "moves": 18,
+    "colors": 5,
+    "frost": [
+      9,
+      11,
+      24,
+      37,
+      39
+    ]
+  }
+}

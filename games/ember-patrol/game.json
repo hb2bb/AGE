@@ -1,0 +1,66 @@
+{
+  "id": "ember-patrol",
+  "title": "Ember Patrol",
+  "protocol": 1,
+  "template": "arena",
+  "scene": "outpost",
+  "modules": [
+    "motion",
+    "navigation",
+    "spawn",
+    "weapon",
+    "projectile",
+    "health",
+    "survival"
+  ],
+  "music": "pulse",
+  "palette": [
+    "#FF9A49",
+    "#F73B78",
+    "#FFE588"
+  ],
+  "walls": [
+    20,
+    21,
+    24,
+    33,
+    46,
+    55,
+    61,
+    70,
+    83,
+    92,
+    95,
+    96
+  ],
+  "player": {
+    "speed": 180
+  },
+  "enemy": {
+    "interval": 320,
+    "ports": [
+      4,
+      108,
+      35,
+      81,
+      8,
+      112,
+      36,
+      80,
+      0,
+      116
+    ]
+  },
+  "duration": 24000,
+  "loadout": {
+    "hero": "scout",
+    "ability": "overdrive",
+    "weapon": "fan",
+    "enemies": [
+      "runner",
+      "crawler",
+      "runner",
+      "tank"
+    ]
+  }
+}

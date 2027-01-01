@@ -1,0 +1,27 @@
+{
+  "until": 4900,
+  "inputs": [
+    [
+      2200,
+      "skill"
+    ],
+    [
+      3000,
+      "left"
+    ],
+    [
+      3800,
+      "right"
+    ],
+    [
+      4400,
+      "right"
+    ]
+  ],
+  "expect": {
+    "cell": 53,
+    "hp": 2,
+    "score": 0,
+    "result": ""
+  }
+}

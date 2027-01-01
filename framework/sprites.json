@@ -1,0 +1,190 @@
+{
+  "fox": {
+    "frameMs": 350,
+    "frames": [
+      [
+        "a.........a",
+        "aaw.....waa",
+        "awaawwwaawa",
+        "waaaaaaaaaw",
+        ".aaawwwaaa.",
+        "waaiaaaiaaw",
+        "wwwaawaawww",
+        ".wwwwiwwww.",
+        "..wrrrrrw..",
+        "..aawwwaa..",
+        "..wi...iw.."
+      ],
+      [
+        "...........",
+        "aaw.....waa",
+        "awaawwwaawa",
+        "waaaaaaaaaw",
+        ".aaawwwaaa.",
+        "waaiaaaiaaw",
+        "wwwaawaawww",
+        ".wwwwiwwww.",
+        "..wrrrrrw..",
+        "..aawwwaa..",
+        "..iw...wi.."
+      ]
+    ]
+  },
+  "comet": {
+    "frameMs": 90,
+    "frames": [
+      [
+        ".....w.....",
+        "....www....",
+        "....waw....",
+        "...wwaww...",
+        "...waiaw...",
+        "..wwiiiww..",
+        ".awaawwawa.",
+        "awwaawaawwa",
+        "aa..www..aa",
+        "....ryr....",
+        "....yyy....",
+        ".....r....."
+      ],
+      [
+        ".....w.....",
+        "....www....",
+        "....waw....",
+        "...wwaww...",
+        "...waiaw...",
+        "..wwiiiww..",
+        ".awaawwawa.",
+        "awwaawaawwa",
+        "aa..www..aa",
+        "....ryr....",
+        ".....y.....",
+        "..........."
+      ]
+    ]
+  },
+  "fox_guard": {
+    "frameMs": 100,
+    "frames": [
+      [
+        "y.........y",
+        "yyw.....wyy",
+        "ywyywwwyywy",
+        "wyyyyyyyyyw",
+        ".yyywwwyyy.",
+        "wyyiyyyiyyw",
+        "wwwyywyywww",
+        ".wwwwiwwww.",
+        "..wwwwwww..",
+        "..yywwwyy..",
+        "..wi...iw.."
+      ],
+      [
+        "...........",
+        "yyw.....wyy",
+        "ywyywwwyywy",
+        "wyyyyyyyyyw",
+        ".yyywwwyyy.",
+        "wyyiyyyiyyw",
+        "wwwyywyywww",
+        ".wwwwiwwww.",
+        "..wwwwwww..",
+        "..yywwwyy..",
+        "..iw...wi.."
+      ]
+    ]
+  },
+  "fox_hurt": {
+    "frameMs": 70,
+    "frames": [
+      [
+        "r.........r",
+        "rrw.....wrr",
+        "rwrrwwwrrwr",
+        "wrrrrrrrrrw",
+        ".rrrwwwrrr.",
+        "wrrwrrrwrrw",
+        "wwwrrwrrwww",
+        ".wwwwwwwww.",
+        "..wrrrrrw..",
+        "..rrwwwrr..",
+        "..ww...ww.."
+      ],
+      [
+        "...........",
+        "rrw.....wrr",
+        "rwrrwwwrrwr",
+        "wrrrrrrrrrw",
+        ".rrrwwwrrr.",
+        "wrrwrrrwrrw",
+        "wwwrrwrrwww",
+        ".wwwwwwwww.",
+        "..wrrrrrw..",
+        "..rrwwwrr..",
+        "..ww...ww.."
+      ]
+    ]
+  },
+  "fox_move": {
+    "frameMs": 115,
+    "frames": [
+      [
+        "...........",
+        "aaw.....waa",
+        "awaawwwaawa",
+        "waaaaaaaaaw",
+        ".aaawwwaaa.",
+        "waaiaaaiaaw",
+        "wwwaawaawww",
+        ".wwwwiwwww.",
+        "..wrrrrrw..",
+        "..aawwwaa..",
+        "..wi...iw.."
+      ],
+      [
+        "...........",
+        "aaw.....waa",
+        "awaawwwaawa",
+        "waaaaaaaaaw",
+        ".aaawwwaaa.",
+        "waaiaaaiaaw",
+        "wwwaawaawww",
+        ".wwwwiwwww.",
+        "..wrrrrrw..",
+        "..aawwwaa..",
+        "..iw...wi.."
+      ]
+    ]
+  },
+  "fox_fire": {
+    "frameMs": 65,
+    "frames": [
+      [
+        "a.........a",
+        "aaw.....waa",
+        "awaawwwaawa",
+        "waaaaaaaaaw",
+        ".aaawwwaaa.",
+        "waaiaaaiaaw",
+        "wwwaawaawww",
+        ".wwwwiwwww.",
+        "..yyyyyyy..",
+        "..aawwwaa..",
+        "..wi...iw.."
+      ],
+      [
+        "...........",
+        "aaw.....waa",
+        "awaawwwaawa",
+        "waaaaaaaaaw",
+        ".aaawwwaaa.",
+        "waaiaaaiaaw",
+        "wwwaawaawww",
+        ".wwwwiwwww.",
+        "..yyyyyyy..",
+        "..aawwwaa..",
+        "..iw...wi.."
+      ]
+    ]
+  }
+}

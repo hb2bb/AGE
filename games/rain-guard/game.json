@@ -1,0 +1,83 @@
+{
+  "protocol": 1,
+  "template": "grid",
+  "scene": "garden",
+  "music": "pulse",
+  "health": 3,
+  "id": "rain-guard",
+  "title": "Rain Guard",
+  "palette": [
+    "#81CEFF",
+    "#FF865A",
+    "#FFE17C"
+  ],
+  "modules": [
+    "move",
+    "collision",
+    "goal",
+    "health",
+    "patrol",
+    "spawn",
+    "skill"
+  ],
+  "movement": "horizontal",
+  "board": [
+    "...r...",
+    "r....r.",
+    "..r....",
+    "....r..",
+    ".......",
+    ".......",
+    ".......",
+    "...@...",
+    "......."
+  ],
+  "objects": {
+    "r": {
+      "icon": "meteor",
+      "effect": "damage",
+      "motion": "fall",
+      "value": 1
+    }
+  },
+  "tick": 400,
+  "spawners": [
+    {
+      "token": "r",
+      "cells": [
+        2,
+        6,
+        1,
+        5,
+        3,
+        0,
+        4
+      ],
+      "every": 1,
+      "start": 1
+    },
+    {
+      "token": "r",
+      "cells": [
+        3,
+        5,
+        2,
+        4,
+        6,
+        1,
+        0
+      ],
+      "every": 2,
+      "start": 2
+    }
+  ],
+  "skill": {
+    "type": "shield",
+    "power": 3,
+    "cooldown": 10
+  },
+  "goal": {
+    "type": "survive",
+    "duration": 20000
+  }
+}

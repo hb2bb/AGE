@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "reply": {
+      "type": "string"
+    },
+    "patch": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "reply",
+    "patch"
+  ]
+}

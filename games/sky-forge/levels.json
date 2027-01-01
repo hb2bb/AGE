@@ -1,0 +1,20 @@
+{
+  "duration": 24000,
+  "ammo": 5,
+  "stacks": [
+    2,
+    2,
+    2
+  ],
+  "offsets": [
+    -15,
+    8,
+    -7
+  ],
+  "objectives": [
+    {
+      "event": "break",
+      "count": 6
+    }
+  ]
+}

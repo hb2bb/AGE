@@ -1,0 +1,23 @@
+{
+  "until": 6500,
+  "inputs": [
+    [
+      500,
+      "fire:-18:4"
+    ],
+    [
+      2300,
+      "fire:0:4"
+    ],
+    [
+      4100,
+      "fire:18:4"
+    ]
+  ],
+  "expect": {
+    "result": "WIN",
+    "objective": 1,
+    "broken": 6,
+    "shots": 3
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "Godot_v4.8-stable_macos.arm64.zip": {
+    "url": "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip",
+    "sha256": "dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a"
+  },
+  "Godot_v4.8-stable_macos.x86_64.zip": {
+    "url": "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.x86_64.zip",
+    "sha256": "257f25b6b488a922db01ada7bb417284d77b8655cde27bb7f52a2835db39fdde"
+  },
+  "cpython-3.12.16+20261215-aarch64-apple-darwin-install_only_stripped.tar.gz": {
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-aarch64-apple-darwin-install_only_stripped.tar.gz",
+    "sha256": "608715a9847420a9928bdf8d2fb8138b85fdd688880a5f957c25513160597255"
+  },
+  "cpython-3.12.16+20261215-x86_64-apple-darwin-install_only_stripped.tar.gz": {
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-x86_64-apple-darwin-install_only_stripped.tar.gz",
+    "sha256": "c6383b7e07bfda82bde259e716b1a66b57e794601bc883c4a60a14d5685fa995"
+  },
+  "attrs-26.2.0-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/92/bc/6d77147126e7a81d55e070bd81afc89fdfaf515864afa20c1c63c4b9188b/attrs-26.2.0-py3-none-any.whl",
+    "sha256": "8ce5fc34601b12750c76ec11f80e940ae90a292b2f881d7f20a2a5a7a6a5f410"
+  },
+  "jsonschema_specifications-2025.9.1-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl",
+    "sha256": "98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe"
+  },
+  "jsonschema-4.25.1-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/bf/9c/8c95d856233c1f82500c2450b8c68576b4cf1c871db3afac5c34ff84e6fd/jsonschema-4.25.1-py3-none-any.whl",
+    "sha256": "3fba0169e345c7175110351d456342c364814cfcf3b964ba4587f22915230a63"
+  },
+  "referencing-0.37.0-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/2c/58/ca301544e1fa93ed4f80d724bf5b194f6e4b945841c5bfd555878eea9fcb/referencing-0.37.0-py3-none-any.whl",
+    "sha256": "381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231"
+  },
+  "rpds_py-2026.12.2-cp312-cp312-macosx_10_12_x86_64.whl": {
+    "url": "https://files.pythonhosted.org/packages/14/22/698cafb47c6e92ab9aeb1d92c517a2b4e3379de2f8ad3683163c0a765428/rpds_py-2026.12.2-cp312-cp312-macosx_10_12_x86_64.whl",
+    "sha256": "9a38ff1b4990b53b3ce0998a9e0bdd4e411b44549abf39a890c7020218b52999"
+  },
+  "rpds_py-2026.12.2-cp312-cp312-macosx_11_0_arm64.whl": {
+    "url": "https://files.pythonhosted.org/packages/0f/70/690ac2e08b8624295e3bf9ef7ecb02646a8b068ecfeadb6451e06f38fc20/rpds_py-2026.12.2-cp312-cp312-macosx_11_0_arm64.whl",
+    "sha256": "ec4cec6f2b708358e6312308022fcd501cd65112ec06a7d561f8a954e9b8f6cf"
+  },
+  "typing_extensions-4.16.0-py3-none-any.whl": {
+    "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+    "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+  },
+  "quickjs_ng-0.18.0.2-cp310-abi3-macosx_11_0_arm64.whl": {
+    "url": "https://files.pythonhosted.org/packages/d6/90/1799736c403e8435c90734d1e2970656f093db7f2cc72cfba36ab93e6378/quickjs_ng-0.18.0.2-cp310-abi3-macosx_11_0_arm64.whl",
+    "sha256": "aefe7e0ecd999a6717b976ae51eeaef3dd6621811c7af4fa24d17775b2bb35a5"
+  },
+  "quickjs-1.19.4-cp312-cp312-macosx_10_9_universal2.whl": {
+    "url": "https://files.pythonhosted.org/packages/95/4f/df90bde103703cd052fd76ad7bddfcb9a4f908ab6c940ad05fdb3997e173/quickjs-1.19.4-cp312-cp312-macosx_10_9_universal2.whl",
+    "sha256": "1bc38a840144a54e90668fb1f99441148429ab1d1b1355ecafbbe656eaeff788"
+  }
+}

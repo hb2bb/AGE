@@ -1,0 +1,17 @@
+{
+  "rhythm": {
+    "bpm": 120,
+    "pattern": "..*D..L.*L..D.*R..L...*D..L.*L..D.*R..L.",
+    "loops": 1,
+    "perfect": 50,
+    "great": 100,
+    "attack": 220,
+    "dodge": 245
+  },
+  "objectives": [
+    {
+      "event": "counter",
+      "count": 3
+    }
+  ]
+}

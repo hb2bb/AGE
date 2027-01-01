@@ -1,0 +1,13 @@
+{
+  "combos": {
+    "LRL": "uppercut",
+    "RLR": "uppercut",
+    "LLR": "hook",
+    "LRR": "hook"
+  },
+  "impact": {
+    "uppercutBeats": 2,
+    "stopMs": 85,
+    "shake": 1
+  }
+}

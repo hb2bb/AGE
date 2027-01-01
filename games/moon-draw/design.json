@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "plan": {
+    "difficulty": "easy",
+    "theme": "moon",
+    "target": 3,
+    "skill": "pulse",
+    "weapon": "fan",
+    "hero": "fox",
+    "focus": "counter",
+    "seed": 42,
+    "title": "月下拔刀",
+    "genre": "duel"
+  },
+  "idea": "武士决斗，看对手抬手，在最后一刻拔刀反击",
+  "loop": "观察刀势，迎着金色星号拔刀",
+  "controls": "A / D 左右闪，S 下蹲，J / K 拔刀",
+  "challenge": "反击 × 3",
+  "art": "moon-duel · #88DEFC #FD667A #FFE1A1",
+  "acceptance": [
+    "result = WIN",
+    "objective = 1"
+  ]
+}

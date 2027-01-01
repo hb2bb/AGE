@@ -1,0 +1,9 @@
+.godot/
+.tools/
+build/
+__pycache__/
+*.pyc
+*.tmp
+
+release/
+

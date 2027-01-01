@@ -1,0 +1,64 @@
+# Agent 自由开发协议 2
+
+Studio.cmd 打开《潮灯守望》。点左上「新建游戏」，默认进入「创意 AI」，在右侧描述想法，按 Ctrl + Enter 讨论。
+
+1. 左侧汇总核心体验、玩法、操作、进程、视觉与音效。可以换方向、纠正某条决定，也可以点「撤回上一轮」。未确定的内容可以交给 AI。讨论阶段只更新方案。
+2. 点「生成游戏」或输入“开始制作”。若第一条需求已经完整，可直接在输入框写下要求，点左下角「生成游戏」。生成会带上未发送的补充，失败后可以修改并重试。
+3. 测试通过后左侧自动切换到试玩。可在右侧继续调整，点击「保存游戏」才会写入 games。生成前的方案只保留在本次创作中，退出创作或关闭工作台会结束该轮讨论。
+
+打开已保存的 Agent 项目直接提修改要求会编辑该项目。复制从「复用当前」进入。
+
+需要本机安装并登录 Codex CLI。消息、近期对话、当前项目源码（含资源与测试）、状态摘要和必要的修复诊断会发送给模型。草稿在 build/agent-drafts，备份在 build/history/<id>，两者均不打入发行包。建立草稿不会改 games。模型未接入时仍可直接编写项目、运行测试和试玩。只有显式选择「离线示例」才会用旧设计器从现有类型中选玩法。
+
+## 从空目录开发
+
+每款游戏在 games/<id>/ 有五份文件。项目名由小写英文开头，最多 40 个小写字母、数字或连字符。新玩法不需要向宿主登记名称、事件或组件。单个项目序列化后限制 380 KB。
+
+| 文件 | 数据与职责 |
+|---|---|
+| game.json | id、title、controls、palette（三个 #RRGGBB）、config（任意 JSON 对象）。宿主标识固定 template=agent、protocol=2、scene=canvas |
+| simulation.js | init(config) 返回状态对象。input(s,e) 和 update(s,dt) 可修改它。随机数用 random()，起始种子由 config.seed 指定。s.result 非空字符串结束游戏。可用 s.entities 列表和 id、x、y 接入检查器 |
+| view.js | draw(s,ms,config) 按快照绘制游戏、动画、UI、教程、结算。表现不能反写模拟。第一帧时间为零，首次输入同时开局 |
+| assets.js | assets(config) 创建该游戏的 sprites 与 sounds。可用算法生成帧、采样音效或直接写像素行 |
+| tests/replay.json | until 为 1 至 180000 的毫秒数。inputs 按时间排列，最多 4096 项，如 [[0,"press:70:180"],[20,"release:70:180"]]。expect 至少一项可核对的顶层标量，须从设计推导。可以是局部操作验证，也可以是终局 |
+
+三个脚本各用独立 QuickJS 上下文，使用同步 JavaScript 函数。公共常量 W=540、H=960，提供 clamp(x,min,max)、lerp(a,b,t)、random()。没有 Godot、Python、DOM、文件、网络接口或模块加载器。资源和绘制由宿主检查后消费。执行预算为每个上下文 32 MiB、一般调用 80 ms、素材调用 900 ms，面向受信任的本地开发。进程和解释器边界不能代替操作系统沙箱。不要直接运行来历不明的工程或开放公共上传服务。
+
+## 编程接口
+
+- 模拟每秒 60 步，dt 为秒。每次处理输入前先推进到对应时间。e 包括 type、ms、raw，键盘 down / up 带小写 key，指针 press / drag / release 带 x、y。右侧输入框获取焦点时先按 Esc。按键测试使用 down:space、up:a 等。工作台保留 Esc 退出试玩。
+- emit(kind,data={}) 产生独立事件记录，自动播放 sounds 中同名音效，data.pitch 可调速。每次调用最多产生 256 个事件，单局最多 30000 条。状态和当次事件序列化后应小于 240 KB。
+- 每帧最多 2500 个绘图命令。颜色用 #RRGGBB 或 #RRGGBBAA。rect(x,y,w,h,color,radius=0) 用左上角，circle(x,y,r,color) 用中心。另有 line(x1,y1,x2,y2,color,width=2)、poly([x1,y1,x2,y2,x3,y3,...],color)、text(str,centerX,baselineY,size,color) 和 sprite(key,x,y,width,angle=0,flip=false,alpha=1,frame=-1)。精灵以中心定位，角度用弧度，负帧号按时间播放。
+- 资源名和事件名匹配 [a-z][a-z0-9_]{0,22}，排除系统设备名。每类最多 64 个，编译后共 395 KB 以内。精灵值为 {colors:["#FFFFFF"],frameMs:90,frames:[["0.",".0"],[".0","0."]]}。每组 1 至 32 帧，一帧最长宽高各 96，帧间隔 25 至 5000 毫秒。点为透明，0123456789abcdef 对应调色板。总面积上限 18 万像素。
+- 音效可用 pcm(180,(t,u,i)=>Math.sin(3500*t)*(1-u))。时间 t 为秒，u 为进度，i 为样本编号，返回 -1 到 1，10 至 2000 毫秒，单声道 24 kHz。也可用 {wave:"thump",start:280,end:55,ms:210,gain:85}。wave 可用 thump、triangle、chime、noise、sine，频率 30 至 8000 Hz，时长 35 至 1500 毫秒，音量 1 至 95。
+- 「美术与音效」可看动画，点 ♫ 试听。export-media 输出各组 PNG 横向图集、WAV 和 media.json。实时矢量画面用 capture 保存指定时刻的画面。
+
+## 修改与重试
+
+修改现有脚本可返回局部替换。例如 `{"edits":[{"field":"view","find":"#123456","replace":"#abcdef"}]}`。只能替换 simulation、view 和 art 字符串中的唯一原文。每项按顺序匹配，整组校验通过才会更新草稿。同一字段不能在一次修改中同时整段提交和局部替换。
+
+工作台显示当前阶段和等待时间。单次代码生成最长等待 600 秒。若返回代码未通过检查，平台可在剩余预算内请求一次修复。生成超时、连接失败或本地进程超时会停止本轮，不再把执行命令传入修复请求。失败后可在原草稿中重试，新输入不会被覆盖。
+
+## 调试与交付
+
+```powershell
+.\age.cmd invent echo-port --idea "开发一个声波探路游戏，点按发送波纹，撞到暗礁会回响" --idea "加海雾与声波扩散动画" --save
+.\age.cmd check
+.\age.cmd lint tide-watch
+.\age.cmd plan tide-watch
+.\age.cmd test tide-watch --visible
+.\age.cmd capture tide-watch --ms 17500
+.\age.cmd watch tide-watch
+.\age.cmd export-media tide-watch
+.\age.cmd build tide-watch
+.\age.cmd play build/tide-watch.age
+```
+
+命令行 invent 会调用 Codex。指定多条 --idea 时先逐轮讨论，最后一条作为补充要求触发一次生成。使用 --save 才会写项目。生成时额外对比无输入回放，若最终状态和事件都相同，要求修复操作或测试。工作台的创作过程会验证资源、模拟、绘制命令和回放断言。首次出错会将诊断提供给模型再试一次。保存时再次验证，编辑期间源文件变化会阻止写入。通过自动检查仍需试玩确认节奏、难度、音量和画面。build 生成可供相同版本 AGE 加载的源码包。打包单个游戏时不含解释器和 Godot。
+
+| 项目 | 可查看的自定义实现 |
+|---|---|
+| [潮灯守望](../games/tide-watch/simulation.js) | 五路放置、生产资源、攻击、减速、撤销返还、三波潮兽 |
+| [赤砂擂台](../games/iron-dawn/view.js) | 肢体动作、预警、连击、升龙、格挡、顿帧和震动 |
+| [云礁突围](../games/sky-reef/assets.js) | 飞船喷焰、子弹、波形音效、补给和关底散射 |
+| [星河糖坊](../games/star-candy/simulation.js) | 交换回退、特殊糖、连锁、破冰、提示和无解重排 |

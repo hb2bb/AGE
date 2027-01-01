@@ -1,0 +1,29 @@
+{
+  "board": [
+    ".ss....",
+    ".m#.##.",
+    ".s.#...",
+    ".s#.#.#",
+    ".smsss.",
+    ".###.m.",
+    "...#...",
+    ".#.....",
+    ".....@."
+  ],
+  "tick": 380,
+  "goal": {
+    "type": "score",
+    "target": 8,
+    "duration": 28000
+  },
+  "objectives": [
+    {
+      "event": "dash",
+      "count": 1
+    },
+    {
+      "event": "collect",
+      "count": 8
+    }
+  ]
+}

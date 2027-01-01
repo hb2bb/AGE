@@ -1,0 +1,16 @@
+{
+  "template": "agent",
+  "protocol": 2,
+  "id": "sky-reef",
+  "title": "云礁突围",
+  "controls": "拖动飞船或按方向键移动，自动开火。收集电池，双击或按空格引爆脉冲。",
+  "scene": "canvas",
+  "palette": [
+    "#70F3D3",
+    "#FF6575",
+    "#FFE69D"
+  ],
+  "config": {
+    "seed": 77
+  }
+}

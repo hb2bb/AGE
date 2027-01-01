@@ -1,0 +1,93 @@
+{
+  "hero": {
+    "scout": {
+      "hp": 3,
+      "skin": "fox",
+      "animation": {
+        "cast": "fox_guard",
+        "guard": "fox_guard",
+        "hurt": "fox_hurt",
+        "move": "fox_move"
+      }
+    },
+    "pilot": {
+      "hp": 4,
+      "skin": "comet"
+    }
+  },
+  "ability": {
+    "overdrive": {
+      "attributes": {
+        "energy": 0
+      },
+      "rules": [
+        {
+          "on": "reward",
+          "actions": [
+            {
+              "add": "energy",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "on": "cast",
+          "when": {
+            "attribute": "energy",
+            "op": "gte",
+            "value": 2
+          },
+          "cooldown": 4000,
+          "actions": [
+            {
+              "add": "energy",
+              "value": -2
+            },
+            {
+              "status": "guard",
+              "ms": 1800
+            },
+            {
+              "status": "double",
+              "ms": 2600
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "weapon": {
+    "fan": {
+      "speed": 530,
+      "damage": 1,
+      "interval": 320,
+      "pellets": 3,
+      "spread": 14
+    },
+    "rail": {
+      "speed": 680,
+      "damage": 3,
+      "interval": 390
+    }
+  },
+  "enemy": {
+    "runner": {
+      "hp": 1,
+      "speed": 129,
+      "damage": 1,
+      "color": "#FF9470"
+    },
+    "crawler": {
+      "hp": 2,
+      "speed": 85,
+      "damage": 1,
+      "color": "#F65476"
+    },
+    "tank": {
+      "hp": 4,
+      "speed": 54,
+      "damage": 2,
+      "color": "#B78AFF"
+    }
+  }
+}

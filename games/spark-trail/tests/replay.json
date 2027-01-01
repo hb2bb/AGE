@@ -1,0 +1,54 @@
+{
+  "until": 4000,
+  "inputs": [
+    [
+      400,
+      "up"
+    ],
+    [
+      800,
+      "up"
+    ],
+    [
+      1200,
+      "skill"
+    ],
+    [
+      1600,
+      "left"
+    ],
+    [
+      2000,
+      "left"
+    ],
+    [
+      2400,
+      "skill"
+    ],
+    [
+      2800,
+      "up"
+    ],
+    [
+      3200,
+      "up"
+    ],
+    [
+      3600,
+      "skill"
+    ],
+    [
+      4000,
+      "right"
+    ]
+  ],
+  "expect": {
+    "result": "WIN",
+    "objective": 2,
+    "agent_state": {
+      "state_charge": 1
+    },
+    "hp": 2,
+    "score": 8
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "protocol": 1,
+  "template": "grid",
+  "scene": "garden",
+  "music": "pulse",
+  "id": "fox-garden",
+  "title": "Fox Garden",
+  "palette": [
+    "#FFAB55",
+    "#F5688E",
+    "#FFE884"
+  ],
+  "modules": [
+    "move",
+    "collision",
+    "goal",
+    "health",
+    "score",
+    "patrol",
+    "spawn",
+    "skill"
+  ],
+  "movement": "four",
+  "board": [
+    "s..#..s",
+    ".#...#.",
+    "..s...m",
+    "##...##",
+    "h..s..s",
+    "..#.#..",
+    "...s...",
+    "m#...#.",
+    "...@..."
+  ],
+  "objects": {
+    "s": {
+      "icon": "star",
+      "motion": "still",
+      "effect": "score",
+      "value": 1
+    },
+    "m": {
+      "icon": "slime",
+      "motion": "chase",
+      "effect": "damage",
+      "value": 1
+    },
+    "h": {
+      "icon": "heart",
+      "motion": "still",
+      "effect": "heal",
+      "value": 1
+    }
+  },
+  "tick": 850,
+  "spawners": [
+    {
+      "token": "m",
+      "cells": [
+        0,
+        6,
+        56,
+        62
+      ],
+      "every": 5,
+      "start": 4
+    }
+  ],
+  "skill": {
+    "type": "pulse",
+    "power": 2,
+    "cooldown": 5
+  },
+  "goal": {
+    "type": "score",
+    "target": 5,
+    "duration": 30000
+  },
+  "loadout": {
+    "hero": "scout",
+    "ability": "overdrive"
+  }
+}

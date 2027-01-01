@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "plan": {
+    "difficulty": "normal",
+    "theme": "moon",
+    "target": 8,
+    "skill": "dash",
+    "weapon": "fan",
+    "hero": "fox",
+    "focus": "counter",
+    "seed": 42,
+    "title": "踏星",
+    "genre": "garden"
+  },
+  "idea": "小狐狸移动两步蓄能，按J冲刺穿过危险格，收集八颗星星",
+  "loop": "沿路蓄能，冲过危险格收集星星",
+  "controls": "方向键移动，J 沿上次移动方向冲刺",
+  "challenge": "冲刺 × 1 → 收集 × 8",
+  "art": "garden · #88DEFC #FD667A #FFE1A1",
+  "acceptance": [
+    "result = WIN",
+    "objective = 2",
+    "agent_state = {'state_charge': 1}",
+    "hp = 2",
+    "score = 8"
+  ]
+}

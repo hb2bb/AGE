@@ -1,0 +1,37 @@
+{
+  "until": 6100,
+  "inputs": [
+    [
+      1850,
+      "left"
+    ],
+    [
+      2650,
+      "right"
+    ],
+    [
+      3350,
+      "right"
+    ],
+    [
+      3900,
+      "cast"
+    ],
+    [
+      4750,
+      "left"
+    ],
+    [
+      5650,
+      "right"
+    ]
+  ],
+  "expect": {
+    "lane": 2,
+    "score": 8,
+    "shields": 3,
+    "attributes": {
+      "energy": 4
+    }
+  }
+}

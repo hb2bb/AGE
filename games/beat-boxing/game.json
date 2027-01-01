@@ -1,0 +1,47 @@
+{
+  "id": "beat-boxing",
+  "title": "Beat Boxing",
+  "protocol": 1,
+  "template": "rhythm-boxing",
+  "modules": [
+    "rhythm",
+    "combat",
+    "combo",
+    "impact"
+  ],
+  "scene": "neon-ring",
+  "palette": [
+    "#03DFC5",
+    "#FF4A40",
+    "#FFC65C"
+  ],
+  "music": "pulse",
+  "rhythm": {
+    "bpm": 120,
+    "pattern": "..L.R.D.++++.R*D.++++.R.L*D.++++",
+    "loops": 4,
+    "perfect": 50,
+    "great": 100,
+    "attack": 150,
+    "dodge": 225
+  },
+  "combat": {
+    "player": 100,
+    "rival": 240,
+    "enemyDamage": 10,
+    "punch": 2,
+    "comboBonus": 5,
+    "counterBonus": 4
+  },
+  "combos": {
+    "LRL": "uppercut",
+    "RLR": "uppercut",
+    "LLR": "hook",
+    "LRR": "hook"
+  },
+  "impact": {
+    "uppercutBeats": 2,
+    "stopMs": 85,
+    "shake": 1
+  }
+}

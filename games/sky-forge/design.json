@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "plan": {
+    "difficulty": "normal",
+    "theme": "moon",
+    "target": 6,
+    "skill": "pulse",
+    "weapon": "fan",
+    "hero": "fox",
+    "focus": "counter",
+    "seed": 42,
+    "title": "星锤裂晶",
+    "genre": "sling"
+  },
+  "idea": "弹弓发射能量球，击碎六块晶石",
+  "loop": "拖动发射能量球，打碎底座让晶塔坠落",
+  "controls": "向下拖动松手发射，或 A/D 调角度，W/S 调力度，空格发射",
+  "challenge": "击碎晶石 × 6",
+  "art": "sky-forge · #88DEFC #FD667A #FFE1A1",
+  "acceptance": [
+    "result = WIN",
+    "objective = 1",
+    "broken = 6",
+    "shots = 3"
+  ]
+}

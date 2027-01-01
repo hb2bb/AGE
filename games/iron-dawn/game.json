@@ -1,0 +1,16 @@
+{
+  "template": "agent",
+  "protocol": 2,
+  "id": "iron-dawn",
+  "title": "赤砂擂台",
+  "controls": "A / D 移动，J 轻拳、K 重击、S 格挡。轻轻重接升龙。也可以点击下方按键。",
+  "scene": "canvas",
+  "palette": [
+    "#70F3D3",
+    "#FF6575",
+    "#FFE69D"
+  ],
+  "config": {
+    "seed": 33
+  }
+}

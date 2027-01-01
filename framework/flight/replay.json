@@ -1,0 +1,30 @@
+{
+  "until": 6100,
+  "inputs": [
+    [
+      1850,
+      "left"
+    ],
+    [
+      2650,
+      "right"
+    ],
+    [
+      3350,
+      "right"
+    ],
+    [
+      4750,
+      "left"
+    ],
+    [
+      5650,
+      "right"
+    ]
+  ],
+  "expect": {
+    "lane": 2,
+    "score": 6,
+    "shields": 2
+  }
+}

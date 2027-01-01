@@ -1,0 +1,11 @@
+{
+  "id": "sky-forge",
+  "protocol": 1,
+  "template": "sling",
+  "modules": [
+    "aim",
+    "ballistics",
+    "fracture",
+    "gravity"
+  ]
+}

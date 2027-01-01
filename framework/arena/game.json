@@ -1,0 +1,98 @@
+{
+  "id": "neon-watch",
+  "title": "Neon Watch",
+  "protocol": 1,
+  "template": "arena",
+  "scene": "outpost",
+  "modules": [
+    "motion",
+    "navigation",
+    "spawn",
+    "weapon",
+    "projectile",
+    "health",
+    "survival"
+  ],
+  "music": "pulse",
+  "palette": [
+    "#43EACD",
+    "#FF5368",
+    "#FFCC60"
+  ],
+  "walls": [
+    20,
+    21,
+    24,
+    33,
+    46,
+    55,
+    61,
+    70,
+    83,
+    92,
+    95,
+    96
+  ],
+  "player": {
+    "hp": 6,
+    "speed": 180
+  },
+  "enemy": {
+    "hp": 2,
+    "speed": 80,
+    "interval": 360,
+    "ports": [
+      4,
+      108,
+      35,
+      81,
+      8,
+      112,
+      36,
+      80,
+      0,
+      116
+    ]
+  },
+  "weapon": {
+    "damage": 1,
+    "interval": 280,
+    "speed": 480
+  },
+  "duration": 24000,
+  "logic": {
+    "attributes": {
+      "energy": 0
+    },
+    "rules": [
+      {
+        "on": "kill",
+        "actions": [
+          {
+            "add": "energy",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "on": "cast",
+        "when": {
+          "attribute": "energy",
+          "op": "gte",
+          "value": 3
+        },
+        "actions": [
+          {
+            "add": "energy",
+            "value": -3
+          },
+          {
+            "status": "guard",
+            "ms": 2800
+          }
+        ],
+        "cooldown": 3600
+      }
+    ]
+  }
+}

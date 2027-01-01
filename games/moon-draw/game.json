@@ -1,0 +1,11 @@
+{
+  "id": "moon-draw",
+  "protocol": 1,
+  "template": "rhythm-boxing",
+  "modules": [
+    "rhythm",
+    "combat",
+    "combo",
+    "impact"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "sky-forge",
+  "title": "Sky Forge",
+  "protocol": 1,
+  "template": "sling",
+  "scene": "sky-forge",
+  "modules": [
+    "aim",
+    "ballistics",
+    "fracture",
+    "gravity"
+  ],
+  "music": "pulse",
+  "palette": [
+    "#75F3F3",
+    "#FF686D",
+    "#FFC96E"
+  ],
+  "duration": 24000,
+  "ammo": 5,
+  "stacks": [
+    2,
+    2,
+    2
+  ],
+  "offsets": [
+    0,
+    0,
+    0
+  ],
+  "objectives": [
+    {
+      "event": "break",
+      "count": 6
+    }
+  ],
+  "script": "extends RefCounted\n\nstatic func impact(power: int, chain: int) -> int:\n\treturn power + mini(chain, 2)\n\nstatic func bonus(chain: int, remaining: int) -> int:\n\treturn chain * 5 + remaining * 2\n"
+}

@@ -1,0 +1,16 @@
+{
+  "template": "agent",
+  "protocol": 2,
+  "id": "tide-watch",
+  "title": "潮灯守望",
+  "controls": "选中下方灯塔卡，在空礁上部署。守住五条航道，击退三波潮兽。",
+  "scene": "canvas",
+  "palette": [
+    "#70F3D3",
+    "#FF6575",
+    "#FFE69D"
+  ],
+  "config": {
+    "seed": 42
+  }
+}

@@ -1,0 +1,25 @@
+AGE Studio 0.12.1   /   Windows x64 本地开发套件
+
+1. 请先完整解压到可写目录，保留 .tools 隐藏目录。不要直接在压缩包中运行。
+2. 双击 Studio.cmd 打开创作工作台。左上角选择游戏，左侧回放或试玩，右侧对话和检查实体。
+3. 双击 Arcade.cmd 打开游戏大厅。双击 Verify.cmd 检查十五个示例。
+4. 首次启动会自动导入素材。内含 Python 3.12.10、Godot 4.8 和 Python 依赖，本地功能无需联网。
+5. AI 对话使用你另外安装并登录的 Codex CLI，需要网络。可用 AGE_CODEX 指定 codex.exe。
+   发送时会提交消息、当前游戏源码、配置、回放、状态和最近对话。请勿输入敏感内容。
+   Agent 项目会本地执行生成的 JS。先试玩再保存。AI 未接入时可用离线示例。
+
+点击左上角「新建游戏」，默认使用创意 AI。可连续讨论，左侧方案会随对话更新。
+点「生成游戏」或发送“开始制作”后自动制作和测试。试玩后可再改，满意时点「保存游戏」。
+《潮灯守望》《赤砂擂台》《云礁突围》《星河糖坊》都可直接试玩和继续编辑。详见 docs/agent.md。
+AI 共创会将创意、设计参数和近期对话提交给 Codex。用法详见 docs/creation.md。
+
+《踏星》展示自定义 ECS 系统。向上走两格，按 J 冲过危险格，打开 ECS 检查器的系统页查看每个阶段。规范见 docs/systems.md。
+可选择《星锤裂晶》体验弹弓玩法。向下拖动蓄力后松手，或 A/D 调角度、W/S 调力度、空格发射。
+旧项目可写受限规则，发送时会带上已有的规则源码。规范和检查命令详见 docs/gameplay.md。
+工作台与 SDK 使用说明在 docs/studio.md。自建游戏放在 games 下，升级前备份该目录。
+命令行入口为 age.cmd。便携版可用 .tools\runtime\python.exe 运行 SDK 和 tests\test_age.py。
+只在受信任的本地项目中使用，勿运行来历不明的宿主脚本。
+
+Godot 许可及署名见 licenses/godot，Python 许可见 .tools/runtime/LICENSE.txt。
+第三方 Python 依赖许可位于 .tools/python 中各包的 dist-info/licenses 目录。
+打包内容不含 Codex、个人登录信息或对话记录。

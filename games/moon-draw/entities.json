@@ -1,0 +1,10 @@
+{
+  "combat": {
+    "player": 100,
+    "rival": 1000,
+    "enemyDamage": 8,
+    "punch": 2,
+    "comboBonus": 5,
+    "counterBonus": 4
+  }
+}

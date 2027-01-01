@@ -1,0 +1,18 @@
+{
+  "health": 2,
+  "movement": "four",
+  "objects": {
+    "s": {
+      "icon": "star",
+      "motion": "still",
+      "effect": "score",
+      "value": 1
+    },
+    "m": {
+      "icon": "slime",
+      "motion": "still",
+      "effect": "damage",
+      "value": 3
+    }
+  }
+}

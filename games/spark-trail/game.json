@@ -1,0 +1,13 @@
+{
+  "protocol": 1,
+  "template": "grid",
+  "id": "spark-trail",
+  "modules": [
+    "move",
+    "collision",
+    "goal",
+    "health",
+    "score",
+    "skill"
+  ]
+}

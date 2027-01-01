@@ -1,0 +1,48 @@
+{
+  "id": "star-drift",
+  "title": "Star Drift",
+  "protocol": 1,
+  "template": "lane-flight",
+  "modules": [
+    "lanes",
+    "pickup",
+    "shields"
+  ],
+  "scene": "sunset-run",
+  "palette": [
+    "#4FFFE3",
+    "#FF416D",
+    "#FFCD65"
+  ],
+  "music": "pulse",
+  "track": {
+    "interval": 750,
+    "shields": 3,
+    "rows": [
+      "Xo.",
+      "oX.",
+      "XoX",
+      ".Xo",
+      "o.X",
+      ".oX",
+      "X.o",
+      ".Xo",
+      "Xo.",
+      "oXX",
+      "o.X",
+      "Xo.",
+      ".Xo",
+      "XoX",
+      "o.X",
+      ".oX",
+      "XXo",
+      "Xo.",
+      "oX.",
+      "oXX",
+      ".oX",
+      ".Xo",
+      "XoX",
+      "o.X"
+    ]
+  }
+}

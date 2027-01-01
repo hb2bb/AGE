@@ -1,0 +1,88 @@
+{
+  "id": "nova-rush",
+  "title": "Nova Rush",
+  "protocol": 1,
+  "template": "lane-flight",
+  "modules": [
+    "lanes",
+    "pickup",
+    "shields"
+  ],
+  "scene": "sunset-run",
+  "palette": [
+    "#F594EC",
+    "#FF4869",
+    "#FED26F"
+  ],
+  "music": "pulse",
+  "track": {
+    "interval": 750,
+    "shields": 3,
+    "rows": [
+      "Xo.",
+      "oX.",
+      "XoX",
+      ".Xo",
+      "o.X",
+      ".oX",
+      "X.o",
+      ".Xo",
+      "Xo.",
+      "oXX",
+      "o.X",
+      "Xo.",
+      ".Xo",
+      "XoX",
+      "o.X",
+      ".oX",
+      "XXo",
+      "Xo.",
+      "oX.",
+      "oXX",
+      ".oX",
+      ".Xo",
+      "XoX",
+      "o.X"
+    ]
+  },
+  "skin": "comet",
+  "logic": {
+    "attributes": {
+      "energy": 0
+    },
+    "rules": [
+      {
+        "on": "collect",
+        "actions": [
+          {
+            "add": "energy",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "on": "cast",
+        "when": {
+          "attribute": "energy",
+          "op": "gte",
+          "value": 2
+        },
+        "cooldown": 4000,
+        "actions": [
+          {
+            "add": "energy",
+            "value": -2
+          },
+          {
+            "status": "guard",
+            "ms": 1800
+          },
+          {
+            "status": "double",
+            "ms": 2600
+          }
+        ]
+      }
+    ]
+  }
+}
