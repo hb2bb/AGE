@@ -1,4 +1,5 @@
 """Exercise full authoring with local fixture replies. No account, model or network."""
+import json
 from pathlib import Path
 import tempfile
 import subprocess
@@ -28,6 +29,45 @@ class AuthorTest(unittest.TestCase):
         self.enterContext(patch.object(age,"OUT",root/"build"))
         self.enterContext(patch.object(age,"GAMES",root/"games"))
         age.GAMES.mkdir()
+
+    def test_simulate_cli_event_batches_and_freeze(self):
+        sample=echo_game()
+        sample["simulation"]="""
+function init(){emit('start');return {n:0}}
+function input(s,e){emit('tap')}
+function update(s){s.n++;if(s.n%30===0)emit('tick');if(s.n===75)s.result='WIN'}
+"""
+        replay=sample.pop("replay")
+        data=dict(game=dict(sample,**age.content.META,id="demo"),replay=replay)
+        path=age.GAMES/"demo.age"
+        age.write(path,data)
+        commands=[{"ms":0,"action":"press:0:0"},{"ms":-1},{"ms":1500},{"ms":1600},{"op":"reset"},{"op":"close"}]
+        proc=subprocess.run([sys.executable,str(age.ROOT/"agent/age.py"),"simulate",str(path)],
+                            input="".join(json.dumps(x)+"\n" for x in commands),text=True,
+                            capture_output=True,timeout=10,check=True)
+        start,tap,error,win,frozen,reset=map(json.loads,proc.stdout.splitlines())
+        self.assertEqual(start,reset)
+        self.assertEqual(start["events"][0]["kind"],"start")
+        self.assertEqual(tap["events"][0]["kind"],"tap")
+        self.assertIn("error",error)
+        self.assertEqual(win["time"],1250)
+        self.assertEqual([x["ms"] for x in win["events"]],[500,1000])
+        self.assertEqual(frozen,dict(win,events=[]))
+
+    def test_headless_never_needs_art_or_view(self):
+        game,replay=age.source.read_source(age.ROOT/"games/tide-watch",age.read)
+        game.update(view="throw Error('no view')",art="throw Error('no assets')")
+        pkg=dict(game=game,replay=replay)
+        with patch.object(age.content,"compile_media",side_effect=AssertionError("compiled media")):
+            report=age.qa.run(age,pkg)["report"]
+            self.assertEqual(report["mode"],"headless")
+            self.assertTrue(all(r["frames"]==0 and r["sounds"] is None for r in report["runs"]))
+            self.assertEqual(report["runs"][-1]["result"],"WIN")
+            self.assertEqual(age.run(pkg,"replay")["result"],"WIN")
+        with self.assertRaisesRegex(ValueError,"no assets"):
+            age.validate(pkg)
+        with self.assertRaisesRegex(ValueError,"no assets"):
+            age.qa.run(age,pkg,visual=True)
 
     def test_project_from_scratch(self):
         code=echo_game()

@@ -28,6 +28,20 @@ class GameplayContracts(unittest.TestCase):
             assets=gameplay.runtime(game)["media"]
             self.assertTrue(assets["sprites"] and assets["sounds"])
 
+    def test_simulation_is_independent_of_draw(self):
+        pkg=age.load("tide-watch")
+        baseline=age.qa.run(age,pkg)["report"]
+        view=age.qa.run(age,pkg,visual=True)["report"]
+        self.assertEqual(view["mode"],"visual")
+        for a,b in zip(baseline["runs"],view["runs"],strict=True):
+            self.assertGreater(b["checks"],b["frames"])
+            self.assertGreater(b["frames"],0)
+            for key in ("ms","profile","result","inputs","events","event_counts","stats","entities"):
+                self.assertEqual(a[key],b[key])
+        pkg["game"]["view"]="function draw(){throw Error('missing view')}"
+        with self.assertRaisesRegex(ValueError,"missing view"):
+            age.qa.run(age,pkg,visual=True)
+
     def test_closed_language(self):
         program=code("impact","mini(power * 2, 9) if chain >= 2 else power")
         table=gameplay.compile_program("sling",program)["impact"]

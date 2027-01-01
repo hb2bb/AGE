@@ -111,7 +111,7 @@ func _draw():
 		label(x+309,y+102,69,"打开 ›",15,ink)
 	if rows.is_empty():
 		label(32,429,774,"正在读取…" if studio.dialog.ticket else "暂无"+GROUPS[section],21,DIM,HORIZONTAL_ALIGNMENT_CENTER)
-	label(32,778,770,["打开 Agent 项目后，可在左侧试玩评估、查阅记忆或分享作品。","恢复验证通过的草稿。原项目有变动时会自动创建副本。","每次讨论完成后自动保存在本机。打开后可以继续聊。","选择版本先试玩，保存后才替换当前项目。"][section],16,DIM)
+	label(32,778,770,["打开 Agent 项目后，可在左侧无渲染试玩、抽查画面或分享作品。","恢复验证通过的草稿。原项目有变动时会自动创建副本。","每次讨论完成后自动保存在本机。打开后可以继续聊。","选择版本先试玩，保存后才替换当前项目。"][section],16,DIM)
 	label(32,850,362,("跳过 %d 条异常记录"%skipped) if skipped else "仅保存在本机",15,DIM)
 	button(450,822,110,"上一页")
 	label(561,850,127,"%d  /  %d"%[page+1,maxi(1,ceili(rows.size()/8.0))],16,DIM,HORIZONTAL_ALIGNMENT_CENTER)

@@ -70,7 +70,8 @@ def job(req,notify):
                 data["reply"]="原项目暂不可用，已单独恢复创意方案。"
     elif op=="playtest":
         notify("test")
-        return age.qa.run(age,read_project(game,draft))
+        age.directory(game)
+        return dialog.dispatch(req)
     elif op in ("discuss","generate","author","commit"):
         message=req.get("message","").strip()
         age.check(len(message)<=1200,"请将本轮消息控制在 1200 字以内")

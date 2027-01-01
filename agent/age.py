@@ -109,12 +109,12 @@ def validate_logic(game, replay):
         check(set(replay["expect"]["attributes"]) == fields, "expected attributes must match declaration")
 
 
-def validate(pkg):
+def validate(pkg,*,simulation_only=False):
     check(isinstance(pkg, dict) and isinstance(pkg.get("game"), dict), "invalid package")
     template = pkg["game"].get("template")
     if template=="agent":
         directory(pkg["game"].get("id",""))
-        return content.validate(pkg)
+        return content.validate(pkg,simulation_only=simulation_only)
     check(isinstance(template, str) and template in RULES, "unknown template")
     if "loadout" in pkg["game"]:
         pkg = {**pkg, "game":compose(pkg["game"],parts())}
@@ -285,14 +285,14 @@ def validate_boxing(game, replay):
     check(replay["until"] <= len(notes)*500*r["loops"], "replay exceeds song")
 
 
-def load(name):
+def load(name,*,simulation_only=False):
     if name.endswith(".age"):
         data = read(Path(name))
         check(isinstance(data,dict) and isinstance(data.get("game"),dict) and "loadout" not in data["game"],"expected compiled package")
-        return validate(data)
+        return validate(data,simulation_only=simulation_only)
     folder = directory(name)
     game,replay = source.read_source(folder,read)
-    pkg = validate({"game":game,"replay":replay})
+    pkg = validate({"game":game,"replay":replay},simulation_only=simulation_only)
     check(pkg["game"]["id"] == name, "id must match folder")
     return pkg
 
@@ -303,7 +303,9 @@ def run(pkg, mode, ms=None, *, tag=""):
     path = OUT / (pkg["game"]["id"] + tag + (".age" if mode == "build" else ".runtime.json"))
     if mode == "lobby":
         path = OUT / "catalog.json"
-    if mode!="build":
+    if mode in ("replay","stepped") and pkg["game"]["template"]=="agent":
+        pkg={**pkg,"game":dict(template="agent",**content.simulation_game(pkg["game"]))}
+    elif mode!="build":
         pkg={**pkg,"game":gameplay.runtime(pkg["game"])}
         if "catalog" in pkg:
             pkg["catalog"]=[gameplay.runtime(g) for g in pkg["catalog"]]
@@ -506,7 +508,7 @@ def create_game(name,template,seed=None):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("command", choices="share playtest invent export-media lint design studio sample edit plan analyze tune watch parts import-sprite generate review check capabilities lobby create validate inspect build play replay test capture".split())
+    p.add_argument("command", choices="share simulate playtest invent export-media lint design studio sample edit plan analyze tune watch parts import-sprite generate review check capabilities lobby create validate inspect build play replay test capture".split())
     p.add_argument("game", nargs="?", default="beat-boxing")
     p.add_argument("--ms", type=int)
     p.add_argument("--visible", action="store_true")
@@ -525,7 +527,14 @@ def main():
     if op=="share":
         return publish.share(sys.modules[__name__],name,args.output)
     if op=="playtest":
-        return qa.run(sys.modules[__name__],load(name))
+        return qa.run(sys.modules[__name__],load(name,simulation_only=not args.visible),visual=args.visible)
+    if op=="simulate":
+        if __package__:
+            from . import simulate
+        else:
+            import simulate
+        simulate.serve(sys.modules[__name__],load(name,simulation_only=True))
+        sys.exit(0)
     if op=="invent":
         if __package__:
             from . import dialog
@@ -603,7 +612,7 @@ def main():
         return {**run({"game":games[0], "catalog":games}, "lobby"),"skipped":skipped}
     if op in ("create","generate"):
         create_game(name,args.template,args.seed if op=="generate" else None)
-    pkg = load(name)
+    pkg = load(name,simulation_only=op=="replay")
     if op in ("create", "validate","generate"):
         return {"ok": True, "game": name, **({"seed":args.seed} if op=="generate" else {})}
     if op in ("analyze","tune"):

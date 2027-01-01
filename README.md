@@ -10,7 +10,11 @@ Windows x64 本地游戏工作台，基于 Godot 4.8、QuickJS 和 Python 3.12�
 
 ## 桌面版
 
-左侧「我的游戏」可打开作品、恢复创意与草稿、预览历史版本、导入 Agent 项目。编辑时可用「试玩评估」比较四种输入节奏及项目自定义的测试玩家。「分享游戏」同时生成可编辑 .age 和当前系统的独立玩家 ZIP。详见[使用与升级](docs/studio.md)。
+左侧「我的游戏」可打开作品、恢复创意与草稿、预览历史版本、导入 Agent 项目。编辑时可用「无渲染试玩」比较四种输入节奏及项目自定义的测试玩家。「画面抽查」额外检查绘图指令和模拟一致性。「分享游戏」同时生成可编辑 .age 和当前系统的独立玩家 ZIP。详见[使用与升级](docs/studio.md)。
+
+## 让 AI 操作游戏
+
+在源码目录运行 `age.cmd simulate beat-boxing` 或 `age.cmd simulate tide-watch`。AI 通过标准输入按时间提交动作，读取状态和新事件，无需截屏。自动评估 Agent 项目用 `age.cmd playtest tide-watch`。[控制协议与示例](docs/agent.md#无渲染试玩)
 
 ## 从创意开始
 

@@ -14,7 +14,10 @@ func _init(game):
 	var exe=preload("res://engine/runtime_path.gd").python()
 	var proc=OS.execute_with_pipe(exe,["-I","-u",ProjectSettings.globalize_path("res://agent/js_worker.py")],true)
 	io=proc.get("stdio")
-	var vm={"simulation":game.simulation,"view":game.view,"config":game.config,"media":{"sprites":game.media.sprites.keys()}}
+	var vm={"simulation":game.simulation,"config":game.config}
+	if game.has("view"):
+		vm.view=game.view
+		vm.media={"sprites":game.media.sprites.keys()}
 	sync_state({"game":vm})
 
 func _notification(what):

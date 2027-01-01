@@ -34,7 +34,10 @@ class WorkspaceTest(unittest.TestCase):
             stages=[]
             draft=dialog.dispatch(dict(op="generate",id="rings",message="确认双击",brief=turn["brief"],
                                        staged=True),stages.append)
-            self.assertEqual(stages,["simulation","presentation","validate"])
+            self.assertEqual(stages,["simulation","test","presentation","validate"])
+            report=ask.call_args.args[0]["playtest"]
+            self.assertEqual(report["mode"],"headless")
+            self.assertEqual(report["runs"][0]["event_counts"],{"echo":2})
             self.assertIn("simulation",ask.call_args.args[0]["source"])
             self.assertFalse(age.directory("rings").exists())
             restored=dialog.dispatch(dict(op="resume",kind="draft",token=draft["draft"]))
@@ -69,6 +72,32 @@ class WorkspaceTest(unittest.TestCase):
         for kind in ["version","draft","concept"]:
             with self.assertRaises(ValueError):
                 workspace.dispatch(age,dict(op="resume",kind=kind,token="../etc",game="rings"))
+
+    def test_checkpoint_is_not_rechecked_at_late_game_over(self):
+        fields=echo_game()
+        fields["simulation"]+="""
+function update(s){s.tick=(s.tick||0)+1;if(s.tick>=60){s.pulse=42;s.result='END'}}
+"""
+        fields["simulation"]=fields["simulation"].replace("function update(s,dt){}","")
+        pkg=dict(replay=fields.pop("replay"),game=dict(fields,**age.content.META,id="rings"))
+        report=qa.run(age,pkg)["report"]
+        self.assertEqual(report["runs"][0]["ms"],1000)
+        self.assertEqual(report["mismatches"],[])
+        pkg["replay"]["until"]=2000
+        self.assertIn("实际 42",qa.run(age,pkg)["report"]["mismatches"][0])
+
+    def test_logic_repair_before_presentation(self):
+        fields=echo_game()
+        art={k:fields.pop(k) for k in ("view","art")}
+        good=fields["simulation"]
+        fields["simulation"]=good.replace("+=s.value","+=1")
+        stages=[]
+        with patch.object(dialog,"ask",side_effect=[("初稿",fields),("修复",dict(simulation=good)),("表现",art)]) as ask:
+            result=dialog.dispatch(dict(op="generate",id="rings",message="双击",staged=True),stages.append)
+        self.assertEqual(stages,["simulation","test","repair","test","presentation","validate"])
+        self.assertIn("pulse 预期 6，实际 2",ask.call_args_list[1].args[0]["repair"])
+        self.assertEqual(result["pkg"]["game"]["simulation"],good)
+        self.assertFalse(age.directory("rings").exists())
 
     def test_playtest_isolated_from_game(self):
         game,replay=age.source.read_source(age.ROOT/"games/tide-watch",age.read)

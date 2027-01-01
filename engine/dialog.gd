@@ -323,7 +323,7 @@ func request_backend(kind,request):
 	file.close()
 	var runtime=preload("res://engine/runtime_path.gd").python()
 	op=kind
-	status={"discuss":"正在整理你的想法…","generate":"正在制作游戏、绘制美术、生成音效并测试…","author":"Agent 正在编写玩法、美术、动画与声音并测试…","commit":"正在复测并保存项目…","design":"正在设计关卡并自动试玩…" if creation_mode!=1 else "等待 Codex 设计并验证关卡…","publish":"正在复测并创建项目…","ask":"等待 Codex 回复…","save":"正在复测并保存…","palette":"正在生成对比截图…","analyze":"正在进行四组回放…","playtest":"正在模拟多种操作并检查画面…","share":"正在验证并导出分享包…","export-media":"正在导出精灵和音效…"}.get(kind,"正在读取项目…")
+	status={"discuss":"正在整理你的想法…","generate":"正在制作游戏、绘制美术、生成音效并测试…","author":"Agent 正在编写玩法、美术、动画与声音并测试…","commit":"正在复测并保存项目…","design":"正在设计关卡并自动试玩…" if creation_mode!=1 else "等待 Codex 设计并验证关卡…","publish":"正在复测并创建项目…","ask":"等待 Codex 回复…","save":"正在复测并保存…","palette":"正在生成对比截图…","analyze":"正在进行四组回放…","playtest":"正在对照模拟并抽查画面…" if request.get("visual",false) else "正在无渲染试玩…","share":"正在验证并导出分享包…","export-media":"正在导出精灵和音效…"}.get(kind,"正在读取项目…")
 	if planning():
 		studio.board.set_waiting(true,kind=="generate")
 	last_elapsed=-1
@@ -354,7 +354,7 @@ func _process(_delta):
 			last_elapsed=elapsed
 			var stage_file="res://build/dialogs/"+ticket+".stage"
 			var stage=FileAccess.get_file_as_string(stage_file) if FileAccess.file_exists(stage_file) else ""
-			var label={"simulation":"正在编写玩法与测试","presentation":"正在制作美术、动画与音效","generate":"Codex 正在生成修改","repair":"Codex 正在修复验证问题","validate":"正在验证资源、绘图与回放"}.get(stage,"正在处理请求")
+			var label={"simulation":"正在编写玩法与测试","test":"正在无渲染试玩并核对回放","presentation":"正在制作美术、动画与音效","generate":"Codex 正在生成修改","repair":"Codex 正在修复验证问题","validate":"正在验证资源、绘图与回放"}.get(stage,"正在处理请求")
 			status="%s    ·    %02d:%02d"%[label,int(elapsed/60),elapsed%60]
 			queue_redraw()
 		if elapsed>=2 and not OS.is_process_running(proc) and not FileAccess.file_exists(path):

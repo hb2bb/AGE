@@ -65,6 +65,12 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(draft["pkg"]["game"]["title"],"回声环")
         self.assertNotIn("art",draft["pkg"]["game"])
         args=dict(game=draft["pkg"]["game"]["id"],draft=draft["draft"],revision=draft["pkg"]["revision"])
+        with patch.object(age.content,"compile_media",side_effect=AssertionError("compiled media")):
+            qa=request(op="playtest",**args)
+            self.assertEqual(qa["report"]["mode"],"headless")
+        with self.assertRaisesRegex(ValueError,"已更改"):
+            request(op="playtest",**dict(args,revision="outdated"))
+        self.assertEqual(request(op="playtest",visual=True,**args)["report"]["mode"],"visual")
         original=request(op="commit",**args)
         saved=dict(game=args["game"],revision=original["pkg"]["revision"])
         edit=request(op="author",message="改名",**saved)

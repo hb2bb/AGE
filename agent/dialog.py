@@ -56,9 +56,9 @@ target 是次数。仅 garden 支持 skill 和 hero，arena 支持 weapon。base
         if payload.get("complete"):
             policy+="\n"+creative.BUILD
             if payload.get("phase")=="simulation":
-                policy+="\n本轮为完整可运行项目的第一阶段，只提交 title controls palette config simulation replay 和可选的 simulation 模块，预留事件与绘图状态。view 和 art 由下一阶段制作。"
+                policy+="\n本轮为完整可运行项目的第一阶段，只提交 title controls palette config simulation replay 和可选的 simulation、test 模块。适合自动操作时提供基于状态的 play 函数。预留事件与绘图状态。view 和 art 由下一阶段制作。"
             elif payload.get("phase")=="presentation":
-                policy+="\n本轮为第二阶段，按玩法状态和事件完成 view 和 art 的全部资源、界面、动画和声音。保留已有模拟与测试。"
+                policy+="\n本轮为第二阶段，playtest 包含已运行的无渲染试玩数据。结合 event_counts 中的实际事件及玩法状态完成 view 和 art 的全部资源、界面、动画和声音。保留已有模拟与测试。"
     elif discuss:
         policy=creative.PROMPT
     with tempfile.TemporaryDirectory() as folder:
@@ -93,8 +93,16 @@ def dispatch(req,progress=None):
         result=age.content.export(age,name,age.publish.assets_dir(name))
         return dict(reply=f"已导出 {len(result['files'])} 个 PNG / WAV 文件。\n"+result["directory"],directory=result["directory"])
     if req["op"]=="playtest":
-        pkg=age.read(workspace.record(age,"drafts",req["draft"]))["pkg"] if req.get("draft") else age.load(req["game"])
-        return qa.run(age,pkg)
+        visual=req.get("visual",False)
+        age.check(type(visual)==bool,"无效试玩模式")
+        if req.get("draft"):
+            pkg=age.read(workspace.record(age,"drafts",req["draft"]))["pkg"]
+            age.check(pkg["game"]["id"]==req["game"],"草稿与项目不匹配")
+        else:
+            pkg=age.load(req["game"],simulation_only=not visual)
+        if "revision" in req:
+            age.check(req["revision"]==age.content.digest(pkg),"项目已更改，请从「我的游戏」重新打开。")
+        return qa.run(age,pkg,visual=visual)
     if req["op"] in ("shelf","resume","memory","import"):
         return workspace.dispatch(age,req)
     if req["op"] in ("discuss","generate","rewind"):

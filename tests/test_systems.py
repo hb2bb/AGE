@@ -31,6 +31,29 @@ class Systems(unittest.TestCase):
             self.assertTrue(report["events"])
             self.assertTrue(set(age.gameplay.runtime(pkg["game"])["media"]["sounds"]) & {e["kind"] for e in report["events"]})
 
+    def test_controller_matches_game_replays(self):
+        from agent import simulate
+        for name in ("beat-boxing","sky-forge","spark-trail","ember-patrol","star-drift","tide-watch"):
+            pkg=age.load(name,simulation_only=True)
+            with self.subTest(name=name),simulate.session(age,pkg) as (initial,step):
+                self.assertEqual(initial["time"],0)
+                self.assertEqual(step({"op":"info"})["template"],pkg["game"]["template"])
+                events=initial["events"].copy()
+                for ms,action in pkg["replay"]["inputs"]:
+                    events.extend(step(dict(ms=ms,action=action))["events"])
+                end=step(dict(ms=pkg["replay"]["until"]))
+                events.extend(end["events"])
+                expected=age.run(pkg,"replay")
+                self.assertEqual(events,expected["events"])
+                self.assertEqual(end["time"],expected["ms"])
+                for key,value in pkg["replay"]["expect"].items():
+                    self.assertEqual(end["state"][key],value)
+                self.assertEqual(step({"op":"reset"}),initial)
+                for invalid in ({"ms":0,"action":"hack"},{"ms":True},{"ms":0,"state":{}},{"ms":-1}):
+                    with self.assertRaises(ValueError):
+                        step(invalid)
+                self.assertEqual(step(dict(ms=0))["time"],0)
+
     def test_bad_systems(self):
         first=system("move","state_a","a","state_b","state_b")
         writer=system("move","state_b","b","state_b","mini(8, state_b + 1)")

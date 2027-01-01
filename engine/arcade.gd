@@ -89,6 +89,10 @@ func launch(pkg,mode,args):
 	World = REGISTRY[pkg.game.template][0]
 	Ring = REGISTRY[pkg.game.template][1]
 	world = World.new(pkg.game)
+	if mode=="simulate":
+		simulate(pkg.game)
+		get_tree().quit()
+		return
 	if mode not in ["replay","stepped","plan","sample","preview"]:
 		ring = Ring.new()
 		ring.world = world
@@ -152,6 +156,26 @@ func launch(pkg,mode,args):
 	else:
 		print("AGE_RESULT " + JSON.stringify(world.outcome()))
 	get_tree().quit()
+
+# A local controller sends one validated request and waits for the resulting snapshot.
+func simulate(game):
+	var cursor=0
+	while true:
+		var snapshot=world.snapshot()
+		print("AGE_STEP "+JSON.stringify({"state":snapshot.state,"entities":snapshot.entities,
+			"time":world.now,"events":world.events.slice(cursor)}))
+		cursor=world.events.size()
+		var line=OS.read_string_from_stdin()
+		if line.is_empty():
+			return
+		var query=JSON.parse_string(line)
+		if not query is Dictionary:
+			return
+		if query.get("reset",false):
+			world=World.new(game)
+			cursor=0
+		else:
+			world.advance(int(query.ms),query.get("action",""))
 
 func setup_song():
 	song = player("Pulse")

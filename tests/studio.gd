@@ -60,6 +60,14 @@ func exercise():
 		check(ui.snap.has("state"),"read snapshot")
 		if ui.pkg.game.template=="agent":
 			check(ui.snap.state.result=="WIN","agent win")
+			if ui.pkg.game.id=="tide-watch":
+				var before=ui.snap.duplicate(true)
+				click(ui,112,369)
+				deadline=Time.get_ticks_msec()+30000
+				while ui.dialog.ticket and Time.get_ticks_msec()<deadline:
+					await create_timer(0.1).timeout
+				check(ui.dialog.qa.get("mode")=="headless","saved game simulation")
+				check(ui.snap==before,"playtest leaves the on-screen replay unchanged")
 			ui.set_mode(2)
 			await process_frame
 			var sounds_at=ui.pkg.game.media.sprites.size()

@@ -17,7 +17,34 @@ Studio.cmd 打开《潮灯守望》。点左上「新建游戏」，默认进入
 - AGE.hit(a,b) 使用中心点和宽高判断矩形相交。AGE.beat(ms,bpm) 返回拍数。AGE.ease(t) 在 0 到 1 间平滑过渡。
 - 资源脚本使用 AGE.sheet(w,h,colors,n,frameMs,(p,i)=>{...}) 返回精灵，可用 p.dot(x,y,c)、p.box(x,y,w,h,c)、p.disk(x,y,r,c)，c 为颜色索引或透明点号。AGE.fx(ms,fromHz,toHz,noise) 返回带衰减的扫频音效，noise 为 0 到 1。
 - 测试组可定义 play(s,ms,config)，每 250 ms 按快照返回单个合法动作或空字符串。模拟和玩家包不加载测试组。[主动试玩示例](../games/tide-watch/test/pilot.js)。
-- 命令行使用 `age.cmd playtest tide-watch` 检查操作和界面，使用 `age.cmd share tide-watch` 输出当前平台独立游戏和源码包。标准、慢速、快速和放置各模拟 60 到 180 秒，游戏结束即停止。绘图每 2 秒及结局抽样，报告包含采样峰值和文字布局提示。
+- 命令行使用 `age.cmd share tide-watch` 输出当前平台独立游戏和源码包。
+
+## 无渲染试玩
+
+分阶段创作时，先对首轮玩法做无渲染试玩。在回放指定的 until 时刻或提前结束时核对 expect。验证报错会带着诊断进入原有的一次修复机会。通过后，美术和音效阶段能读到试玩报告及触发过的事件。完整项目仍需通过资源编译、回放、绘图检查，保存时再次验证。
+
+- `age.cmd playtest tide-watch` 在独立进程中跑标准、慢速、快速、放置，若有 test 组还会启动主动试玩。各组最多模拟 60 到 180 秒，游戏结束即停止。报告包含输入数、前 16 种事件的次数、结局、部分指标、回放断言差异和耗时。frames 为 0，sounds 为 null。
+- `age.cmd playtest tide-watch --visible` 对另一份独立模拟送入完全相同的操作，每次推进比较状态、时间和事件。在开始、每两秒及结束时抽查绘图指令，估算文字范围，统计匹配的音效事件。此模式不播放音频。想核对实际渲染结果时使用 `age.cmd test tide-watch --visible` 和 `age.cmd capture tide-watch --ms 15500`。
+- 上述两种评估用于协议 2 项目。工作台的游戏预览和后台评估各自独立。已有游戏不会因为评估改变存档或源码。
+
+### 外部 AI 逐步操作
+
+在仓库根目录启动 `age.cmd simulate beat-boxing`。跨平台可用 `python agent/age.py simulate tide-watch`。支持两种协议的游戏 ID 和已编译 .age 路径。每行读写一条 JSON，启动立即输出初始快照。下例在拳击游戏中闪避三次，再重开并退出。
+
+```jsonl
+{"op":"info"}
+{"ms":1000,"action":"left"}
+{"ms":2000,"action":"right"}
+{"ms":3000,"action":"down"}
+{"ms":3150}
+{"op":"reset"}
+{"op":"close"}
+```
+
+- info 返回项目类型和配置，旧 ECS 返回允许的动作规则，Agent 项目返回操作说明。例如在《潮灯守望》里可以输入 `{"ms":250,"action":"press:200:600"}`。
+- ms 是绝对毫秒，允许同一时刻连续输入，省略 action 即只推进模拟。协议 2 单局最多 180000 ms，旧 ECS 最多 1024000 ms，每次重开后最多提交 20000 步。无效请求返回 error，不推进模拟。
+- 每步返回 time、state 和自上次响应以来的 events。旧 ECS 另有顶层 entities 组件快照。Agent 项目按自身设计在 state 中组织数据。state.result 非空时本局冻结，继续请求不会重复发送事件。reset 重建初始状态，close 或关闭输入流退出。
+- 仅接受时间和游戏动作。控制器无法写回状态、调用绘图或加载脚本。协议 2 通过本地 QuickJS 子进程模拟，旧 ECS 使用 Godot 的无窗口模式。试玩不会自动调用在线模型。
 
 ## 从空目录开发
 

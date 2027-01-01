@@ -298,11 +298,12 @@ func _draw():
 		if not dialog.creating:
 			button(26,275,184,43,"我的游戏")
 		if pkg.game.template=="agent" and (not dialog.creating or dialog.draft):
-			button(26,347,184,43,"试玩评估")
+			button(26,347,184,43,"无渲染试玩")
+			button(26,401,184,43,"画面抽查")
 			if not dialog.creating:
-				button(26,401,184,43,"项目记忆")
-				button(26,455,184,43,"导出美术与音效")
-				button(26,509,184,43,"分享游戏")
+				button(26,455,184,43,"项目记忆")
+				button(26,509,184,43,"导出美术与音效")
+				button(26,563,184,43,"分享游戏")
 	text_at(649,121,"项目   /   %02d"%catalog.games.size(),15,DIM)
 	if catalog.skipped:
 		text_at(649,153,"无效项目  %02d"%catalog.skipped.size(),14,AMBER)
@@ -499,10 +500,10 @@ func _input(e):
 			library.open()
 			return
 		if pkg.game.template=="agent" and not dialog.ticket and not dialog.pending:
-			for i in 4:
-				if Rect2(26,347+i*54,184,43).has_point(e.position) and (not dialog.creating or (i==0 and dialog.draft)):
+			for i in 5:
+				if Rect2(26,347+i*54,184,43).has_point(e.position) and (not dialog.creating or (i<2 and dialog.draft)):
 					dialog.show_chat(true)
-					dialog.request_backend(["playtest","memory","export-media","share"][i],{"game":pkg.game.id,"draft":dialog.draft})
+					dialog.request_backend(["playtest","playtest","memory","export-media","share"][i],{"game":pkg.game.id,"draft":dialog.draft,"visual":i==1})
 					return
 	if not (dragging and e is InputEventMouse) and dialog.handle(e):
 		return

@@ -197,18 +197,14 @@ def validate_frame(cmds,keys):
     return cmds
 
 
-class Game:
+class Simulation:
     def __init__(self,game):
         self.game=game
         self.sim=vm(game["simulation"],SIM,"__call")
-        self.paint=vm(game["view"],VIEW,"__paint")
         self.latest=None
 
     def request(self,q):
-        if q.get("draw"):
-            obj=self.latest
-            cmds=self.paint(dict(state=obj["state"],config=self.game["config"],ms=obj["time"]))
-            return {"commands":validate_frame(cmds,self.game["media"]["sprites"])}
+        require("draw" not in q,"simulation has no view")
         obj=self.sim(q)
         require(set(obj)=={"state","time","events"} and isinstance(obj["state"],dict),"state is not an object")
         require(type(obj["time"])==int and 0<=obj["time"]<=2147483647,"bad game time")
@@ -224,6 +220,21 @@ class Game:
         return obj
 
 
+class Game(Simulation):
+    def __init__(self,game):
+        super().__init__(game)
+        self.paint=None
+
+    def request(self,q):
+        if not q.get("draw"):
+            return super().request(q)
+        if self.paint is None:
+            self.paint=vm(self.game["view"],VIEW,"__paint")
+        obj=self.latest
+        cmds=self.paint(dict(state=obj["state"],config=self.game["config"],ms=obj["time"]))
+        return {"commands":validate_frame(cmds,self.game["media"]["sprites"])}
+
+
 def number_or_time(x):
     return type(x)==int and 0<=x<=2147483647
 
@@ -236,7 +247,7 @@ def serve():
             if q.get("close"):
                 break
             if "game" in q:
-                worker=Game(q["game"])
+                worker=(Game if "view" in q["game"] else Simulation)(q["game"])
                 q=dict(boot=True,config=q["game"]["config"])
             msg=dump(worker.request(q)).encode()
             require(len(msg)<=950000,"response exceeds 950 KB")

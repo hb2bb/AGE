@@ -47,7 +47,7 @@ async function api(op,data={}){
 }
 function lock(value){
   busy=value;
-  for(const id of ["library","switch","new","send","apply","save","discard","mode","test"])$(id).disabled=value;
+  for(const id of ["library","switch","new","send","apply","save","discard","mode","test","visualTest"])$(id).disabled=value;
   $("working").hidden=!value;
   $("progress").textContent=stages.start+"…";
 }
@@ -114,7 +114,7 @@ function updateActions(){
   $("apply").hidden=!proposal;
   $("apply").querySelector("span").textContent=pkg?"按方案修改":"生成游戏";
   $("draftMark").hidden=!draft;
-  $("test").disabled=busy||!pkg;$("export").disabled=!pkg;
+  $("test").disabled=$("visualTest").disabled=busy||!pkg;$("export").disabled=!pkg;
 }
 function setMode(value){
   mode=value;
@@ -171,12 +171,13 @@ async function select(item){
   }catch(e){toast(e.message)}
   finally{lock(false);updateActions()}
 }
-async function run(op){
+async function run(op,visual=false){
   if(busy)return;
   const msg=$("message").value.trim();
   if(!msg&&op==="discuss")return $("message").focus();
   tab(false);
   const request={game:pkg?.game.id||"",revision:pkg?.revision,draft,concept,brief,history,rounds};
+  if(op==="playtest")request.visual=visual;
   if(op==="author"||op==="generate"||op==="discuss"){
     request.message=msg||(pkg?"根据讨论方案完成修改":"按当前方案生成完整游戏");
     if(op==="author"){request.state=player.summary;request.qa=qa}
@@ -274,6 +275,7 @@ $("chatTab").onclick=()=>tab(false);$("planTab").onclick=()=>tab(true);
 $("new").onclick=()=>{start(null);$("message").focus()};
 $("discard").onclick=()=>{select({game:sessionStorage.game||"star-candy",kind:"saved"})};
 $("send").onclick=submit;$("test").onclick=()=>run("playtest");
+$("visualTest").onclick=()=>run("playtest",true);
 $("apply").onclick=()=>run(pkg?"author":"generate");$("save").onclick=()=>run("commit");
 $("message").oninput=updateActions;
 $("message").onkeydown=e=>{
