@@ -1,0 +1,44 @@
+{
+  "weapon": {
+    "damage": 1,
+    "interval": 280,
+    "speed": 480,
+    "pellets": 3,
+    "spread": 17
+  },
+  "logic": {
+    "attributes": {
+      "energy": 0
+    },
+    "rules": [
+      {
+        "on": "kill",
+        "actions": [
+          {
+            "add": "energy",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "on": "cast",
+        "when": {
+          "attribute": "energy",
+          "op": "gte",
+          "value": 3
+        },
+        "actions": [
+          {
+            "add": "energy",
+            "value": -3
+          },
+          {
+            "status": "guard",
+            "ms": 2800
+          }
+        ],
+        "cooldown": 3600
+      }
+    ]
+  }
+}

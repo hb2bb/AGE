@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "plan": {
+    "difficulty": "normal",
+    "theme": "moon",
+    "target": 8,
+    "skill": "pulse",
+    "weapon": "fan",
+    "hero": "fox",
+    "focus": "counter",
+    "seed": 1233884805,
+    "title": "血月猎魔人",
+    "genre": "arena"
+  },
+  "idea": "我想制作一个吸血鬼幸存者游戏",
+  "loop": "走位躲避追兵，自动瞄准射击",
+  "controls": "方向键移动，K 消耗能量开启护盾",
+  "challenge": "击杀 × 8 → 开启护盾 × 1",
+  "art": "outpost · #88DEFC #FD667A #FFE1A1",
+  "acceptance": [
+    "result = WIN",
+    "objective = 2"
+  ]
+}

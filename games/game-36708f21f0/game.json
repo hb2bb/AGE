@@ -1,0 +1,14 @@
+{
+  "id": "game-36708f21f0",
+  "protocol": 1,
+  "template": "arena",
+  "modules": [
+    "motion",
+    "navigation",
+    "spawn",
+    "weapon",
+    "projectile",
+    "health",
+    "survival"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "title": "潮灯渔记",
+  "controls": "点击抛竿。按住左侧下潜，右侧上提，松开停钩。出现咬钩提示时点击右侧提竿，随后按住收线、松开降张力。键盘支持 S、W 和空格。收集六种鱼并钓获深渊灯鲸。",
+  "palette": [
+    "#09283F",
+    "#45D6C4",
+    "#FFD078"
+  ],
+  "config": {
+    "seed": 1,
+    "maxDepth": 2760,
+    "goal": 6
+  },
+  "template": "agent",
+  "scene": "canvas",
+  "protocol": 2,
+  "id": "game-688e6bb2ae"
+}
