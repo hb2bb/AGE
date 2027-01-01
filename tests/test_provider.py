@@ -132,6 +132,20 @@ class ProviderTest(unittest.TestCase):
         self.assertEqual(provider.save(cfg,forget=True)["provider"],"codex")
         self.assertFalse(provider.public()["codexSaved"])
 
+    def test_codex_key_errors_never_fall_back_or_leak(self):
+        cfg=dict(provider.DEFAULTS,provider="codex_api")
+        with patch.object(dialog.sdk,"codex_path",return_value="codex"), \
+                patch.object(dialog.subprocess,"run") as run:
+            for reason,hint in [("insufficient_quota","额度不足"),("invalid_api_key","验证失败"),
+                                ("403 Forbidden","权限"),("429","限流"),("unknown","请求失败")]:
+                run.return_value=dialog.subprocess.CompletedProcess([],1,stderr=(reason+" "+self.fake).encode())
+                with self.assertRaisesRegex(provider.RequestError,hint) as error:
+                    dialog.codex_connection(cfg,self.fake)
+                self.assertNotIn(self.fake,str(error.exception))
+            self.assertEqual(run.call_count,5)
+            self.request.assert_not_called()
+            self.assertFalse(self.path.exists())
+
     def test_subscription_guard(self):
         bucket=dict(primary=dict(usedPercent=60,windowDurationMins=300),
                     secondary=dict(usedPercent=70,windowDurationMins=10080))

@@ -110,6 +110,17 @@ def codex_answer(policy,payload,limit,author,*,cfg=None,secret=None):
             raise RequestError("无法启动 Codex CLI。请检查安装和运行权限。") from None
         if proc.returncode or not path.is_file():
             if use_key:
+                # Stderr may include prompt content or key fragments. Only surface fixed hints.
+                error=(proc.stderr or b"").lower()
+                if any(reason in error for reason in (b"insufficient_quota",b"exceeded your current quota",
+                        b"quota exceeded",b"billing_hard_limit",b"credit balance",b"out of credits")):
+                    raise RequestError("OpenAI API 可用额度不足或达到支出上限。请检查 API 账单，ChatGPT 订阅点数无法在此使用。")
+                if b"invalid_api_key" in error or b"401 unauthorized" in error:
+                    raise RequestError("OpenAI API 密钥验证失败，请检查密钥是否有效。")
+                if b"403 forbidden" in error or b"insufficient_permissions" in error or b"model_not_found" in error:
+                    raise RequestError("请检查 OpenAI 项目、模型访问权限和 Responses 写入权限。")
+                if b"429" in error or b"rate_limit" in error:
+                    raise RequestError("OpenAI API 限流或达到密钥支出限额，请检查 API 用量后再试。")
                 raise RequestError("Codex API 请求失败，请检查 OpenAI 密钥、API 额度、模型权限和 CLI 版本。")
             raise RequestError("Codex 请求失败，未改动项目。请检查网络、CLI 版本和登录状态后重试。")
         try:
