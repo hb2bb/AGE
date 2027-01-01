@@ -111,7 +111,8 @@ function update(s){s.n++;if(s.n%30===0)emit('tick');if(s.n===75)s.result='WIN'}
         age.write(path,dict(pkg=dict(game=game,replay=replay),base=""))
         before=path.read_bytes()
         age.write(work/"19.in",dict(op="author",message="改变颜色",draft=token))
-        with patch.object(sys,"argv",["dialog.py","19"]),patch.object(dialog.sdk,"codex_path",return_value="private-path/codex.exe"), \
+        with patch.object(dialog.provider,"load",return_value=dialog.provider.DEFAULTS), \
+             patch.object(sys,"argv",["dialog.py","19"]),patch.object(dialog.sdk,"codex_path",return_value="private-path/codex.exe"), \
              patch.object(dialog.subprocess,"run",side_effect=subprocess.TimeoutExpired(["private-path/codex.exe","exec"],600)) as run:
             dialog.main()
         run.assert_called_once()

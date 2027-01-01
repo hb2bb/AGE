@@ -1,0 +1,16 @@
+{
+  "title": "飞鱼穿云",
+  "controls": "长按屏幕或空格振翅上升，松开滑翔下落；穿过上下移动珊瑚门，吃星贝得分；三条命，穿过八道门获胜。",
+  "palette": [
+    "#FF7A5C",
+    "#F9D56E",
+    "#1B4F72"
+  ],
+  "config": {
+    "seed": 7
+  },
+  "template": "agent",
+  "scene": "canvas",
+  "protocol": 2,
+  "id": "ds-tide"
+}

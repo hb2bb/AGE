@@ -1,0 +1,16 @@
+{
+  "title": "棱镜工坊",
+  "controls": "点击镜子旋转90度并结算光路；点击重置按钮清空本关操作。",
+  "palette": [
+    "#0E1E2F",
+    "#C9A44C",
+    "#7ED0E6"
+  ],
+  "config": {
+    "seed": 7
+  },
+  "template": "agent",
+  "scene": "canvas",
+  "protocol": 2,
+  "id": "ds-prism"
+}

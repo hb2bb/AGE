@@ -1,0 +1,16 @@
+{
+  "title": "萤火守林",
+  "controls": "点击塔位，再点击底部植物卡选择萤火射手或冰霜爆破菇，然后点击确认按钮布置。塔位显示可建/占用与费用。守住树心，坚持三波虫群即可获胜。",
+  "palette": [
+    "#1a2f1d",
+    "#c8e6c9",
+    "#4e342e"
+  ],
+  "config": {
+    "seed": 7
+  },
+  "template": "agent",
+  "scene": "canvas",
+  "protocol": 2,
+  "id": "ds-grove"
+}

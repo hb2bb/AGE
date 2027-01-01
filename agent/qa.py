@@ -167,7 +167,10 @@ def run(age,pkg,pilot_only=False,*,visual=False):
                             timeout=40,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
     except subprocess.TimeoutExpired as exc:
         raise ValueError("试玩超过 40 秒，请检查模拟和测试脚本") from exc
-    age.check(not proc.returncode,"试玩中断 "+proc.stderr.decode("utf-8","replace")[-350:])
+    if proc.returncode:
+        lines=proc.stderr.decode("utf-8","replace").splitlines()
+        detail=next((i for i in reversed(lines) if "Error:" in i or "Exception:" in i),None)
+        raise ValueError("试玩中断 "+(detail or "模拟进程未返回有效结果")[:350])
     report=json.loads(proc.stdout)
     runs=report["runs"]
     report.update(mode="visual" if visual else "headless",elapsed_ms=round(1000*(time.monotonic()-started)))

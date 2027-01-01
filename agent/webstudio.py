@@ -8,9 +8,9 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 if __package__:
-    from . import age, creative, dialog, js_worker, sdk, workspace
+    from . import age, creative, dialog, js_worker, sdk, workspace, provider
 else:
-    import age, creative, dialog, js_worker, sdk, workspace
+    import age, creative, dialog, js_worker, sdk, workspace, provider
 
 ROOT = age.ROOT / "web/static"
 FILES = {"index.html":"text/html","studio.css":"text/css","app.js":"text/javascript",
@@ -53,6 +53,14 @@ def library():
 
 
 def job(req,notify):
+    if req["op"] in ("discuss","generate","author"):
+        return provider.run_task(_job,req,notify)
+    return _job(req,notify)
+
+
+def _job(req,notify):
+    if "expectedProvider" in req and req["op"] in ("discuss","generate","author"):
+        age.check(req["expectedProvider"]==provider.selected()["provider"],"AI 服务已更改，请重新打开 AI 设置确认。")
     op=req["op"]
     game=req.get("game","")
     draft=req.get("draft","")
@@ -128,12 +136,29 @@ class Studio(ThreadingHTTPServer):
         self.origin="http://127.0.0.1:"+str(self.server_port)
         self.lock=threading.Lock()
         self.task=None
-        self.codex=bool(sdk.codex_path())
+        self.codex=bool(sdk.codex_path()) if provider.public()["provider"]=="codex" else False
 
     def api(self,req):
         op=req["op"]
         if op=="init":
-            return dict(abi=ABI,items=library(),codex=self.codex)
+            return dict(abi=ABI,items=library(),codex=self.codex,ai=provider.public())
+        if op=="aiStatus":
+            return dict(ai=provider.public(),codex=self.codex)
+        if op in ("aiSave","aiTest","aiForget"):
+            config=req.get("config")
+            secret=req.get("key","")
+            try:
+                if op=="aiTest":
+                    return provider.connection(config,secret)
+                with self.lock:
+                    age.check(not self.task or self.task.get("done"),"请等待当前任务完成。")
+                    settings=provider.save(config,secret,forget=op=="aiForget")
+                    self.codex=bool(sdk.codex_path()) if settings["provider"]=="codex" else False
+                    return dict(ai=settings,codex=self.codex)
+            except provider.RequestError as exc:
+                raise ValueError(str(exc)) from None
+            except OSError:
+                raise ValueError("无法写入本机 AI 设置。") from None
         if op=="library":
             return dict(items=library())
         if op=="load":
@@ -222,13 +247,15 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--port",type=int,default=8731)
     p.add_argument("--no-open",action="store_true")
+    p.add_argument("--settings",action="store_true")
     args=p.parse_args()
+    target="/#ai" if args.settings else "/"
     if not args.no_open and args.port:
         conn=http.client.HTTPConnection("127.0.0.1",args.port,timeout=1)
         try:
             conn.request("HEAD","/")
             if conn.getresponse().getheader("X-AGE-Web")=="1":
-                webbrowser.open("http://127.0.0.1:"+str(args.port)+"/")
+                webbrowser.open("http://127.0.0.1:"+str(args.port)+target)
                 return
         except (OSError,http.client.HTTPException):
             pass
@@ -237,7 +264,7 @@ def main():
     with Studio(args.port) as server:
         print("AGE Web Studio  "+server.origin+"/",flush=True)
         if not args.no_open:
-            webbrowser.open(server.origin+"/")
+            webbrowser.open(server.origin+target)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

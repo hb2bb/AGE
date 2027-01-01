@@ -47,7 +47,7 @@ async function api(op,data={}){
 }
 function lock(value){
   busy=value;
-  for(const id of ["library","switch","new","send","apply","save","discard","mode","test","visualTest"])$(id).disabled=value;
+  for(const id of ["library","switch","new","send","apply","save","discard","mode","test","visualTest","connection"])$(id).disabled=value;
   $("working").hidden=!value;
   $("progress").textContent=stages.start+"…";
 }
@@ -179,6 +179,7 @@ async function run(op,visual=false){
   const request={game:pkg?.game.id||"",revision:pkg?.revision,draft,concept,brief,history,rounds};
   if(op==="playtest")request.visual=visual;
   if(op==="author"||op==="generate"||op==="discuss"){
+    request.expectedProvider=aiConfig.provider;
     request.message=msg||(pkg?"根据讨论方案完成修改":"按当前方案生成完整游戏");
     if(op==="author"){request.state=player.summary;request.qa=qa}
     $("log").querySelector(".hints")?.remove();
@@ -203,6 +204,11 @@ async function run(op,visual=false){
     }
     const local=["commit","playtest"].includes(op);
     say(local?"本地工具":"AGE 助手",data.reply,!local);
+    if(data.usage?.length){
+      const tokens=data.usage.reduce((n,r)=>n+r.input+r.output,0);
+      const estimate=data.estimatedCny?" · 约 ¥"+data.estimatedCny.join("–"):"";
+      say("本地工具",data.usage.length+" 次 DeepSeek 请求 · "+tokens.toLocaleString()+" tokens"+estimate,false);
+    }
     if(data.pkg&&matchMedia("(max-width:780px)").matches)window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){
     if(request.message){
@@ -281,14 +287,67 @@ $("message").oninput=updateActions;
 $("message").onkeydown=e=>{
   if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();submit()}
 };
+let aiConfig;
+const presets={"deepseek-flash":"DeepSeek Flash","deepseek-v4-pro":"DeepSeek V4 Pro"};
+for(const id of ["chatModel","codeModel"])for(const [model,label] of Object.entries(presets))$(id).add(new Option(label,model));
+function connection(data){
+  aiConfig=data.ai;
+  const ds=aiConfig.provider==="deepseek";
+  const ready=ds?aiConfig.saved||aiConfig.env:data.codex;
+  $("connection").classList.toggle("ready",!!ready);
+  $("connection").replaceChildren(el("b"),(ds?"DeepSeek":"Codex CLI")+(ready?"":" · 未配置")+" · AI 设置");
+}
+function aiFields(){
+  const ds=$("provider").value==="deepseek";
+  $("dsFields").hidden=$("testKey").hidden=!ds;
+  $("cliHint").hidden=ds;
+  $("forgetKey").hidden=!ds||!aiConfig.saved;
+  $("secret").disabled=!aiConfig.canStore;
+  $("secret").placeholder=aiConfig.saved?"已加密保存，留空保留原密钥":aiConfig.env?"使用 DEEPSEEK_API_KEY":"填写 DeepSeek API Key";
+  $("keyHint").textContent=aiConfig.canStore?"密钥由 Windows 加密保存在本机，不写入项目或导出文件。":"请在启动 AGE 前设置环境变量 DEEPSEEK_API_KEY。";
+  $("aiResult").textContent="";
+}
+async function openAISettings(){
+  if(busy||$("ai").open)return;
+  try{
+    connection(await api("aiStatus"));
+    $("provider").value=aiConfig.provider;
+    $("chatModel").value=aiConfig.chat;$("codeModel").value=aiConfig.code;
+    aiFields();$("ai").showModal();
+  }catch(e){toast(e.message)}
+}
+$("connection").onclick=openAISettings;
+$("provider").onchange=()=>{$("secret").value="";aiFields()};
+$("aiClose").onclick=()=>$("ai").close();
+$("ai").onclose=()=>{$("secret").value="";if(location.hash==="#ai")window.history.replaceState(null,"",location.pathname)};
+async function configureAI(op){
+  const config={provider:$("provider").value,chat:$("chatModel").value,code:$("codeModel").value};
+  if(op==="aiForget"&&!confirm("移除本机保存的 DeepSeek 密钥并切回 Codex CLI？"))return;
+  const result=$("aiResult");
+  result.classList.remove("warn");
+  result.textContent=op==="aiTest"?"正在测试连接…":"正在保存…";
+  const controls=$("ai").querySelectorAll("button,select,input");
+  controls.forEach(x=>x.disabled=true);
+  $("ai").oncancel=e=>e.preventDefault();
+  try{
+    const data=await api(op,{config,key:config.provider==="deepseek"&&op!=="aiForget"?$("secret").value.trim():""});
+    if(op==="aiTest")result.textContent=presets[data.model]+" 连接成功";
+    else{connection(data);$("ai").close();toast(op==="aiForget"?"已移除本机密钥":"AI 设置已保存")}
+  }catch(e){result.textContent=e.message;result.classList.add("warn")}
+  finally{
+    controls.forEach(x=>x.disabled=false);$("secret").disabled=!aiConfig.canStore;
+    $("ai").oncancel=null;
+  }
+}
+$("testKey").onclick=()=>configureAI("aiTest");
+$("saveAI").onclick=()=>configureAI("aiSave");
+$("forgetKey").onclick=()=>configureAI("aiForget");
 async function init(){
   lock(true);
   try{
     const data=await api("init");abi=data.abi;library=data.items;
     player=new Player($("game"),abi,"/vm.js",status);
-    $("connection").classList.toggle("ready",data.codex);
-    $("connection").title="发送时会向 Codex 提交创意、最近对话和相关项目资料。开发模式还会提交游戏源码和测试结果。";
-    $("connection").append(document.createTextNode(data.codex?" · 已检测":" · 未检测到"));
+    connection(data);
     const saved=library.filter(x=>x.kind==="saved");
     const item=saved.find(x=>x.game===sessionStorage.game)||saved.find(x=>x.game==="star-candy")||saved[0];
     const stored=library.find(i=>i.kind==="concept"&&i.token===sessionStorage.concept)
@@ -310,4 +369,4 @@ async function init(){
   }
   finally{lock(false);updateActions()}
 }
-init();
+init().then(()=>{if(location.hash==="#ai")openAISettings()});

@@ -76,10 +76,31 @@
         <button id="send" class="primary" title="发送消息" aria-label="发送消息"><i data-icon="up"></i></button>
       </div>
     </div>
-    <div class="foot"><span id="connection"><b></b>Codex CLI</span><span>Enter 发送 · Shift + Enter 换行</span></div>
+    <div class="foot"><button id="connection" title="AI 设置"><b></b>AI 设置</button><span>Enter 发送 · Shift + Enter 换行</span></div>
   </div>
 </aside>
 </main>
+<dialog id="ai" aria-labelledby="aiTitle">
+  <div class="title"><h2 id="aiTitle">AI 设置</h2><button class="icon" id="aiClose" title="关闭"><i data-icon="x"></i></button></div>
+  <p>网页和桌面共用本机设置。发送需求时，所选服务会收到本轮对话与相关项目资料。</p>
+  <label>AI 服务<select id="provider"><option value="deepseek">DeepSeek API</option><option value="codex">Codex CLI</option></select></label>
+  <div id="dsFields">
+    <label>API Key<input id="secret" type="password" autocomplete="off" spellcheck="false" maxlength="253" placeholder="填写 DeepSeek API Key"></label>
+    <small id="keyHint"></small>
+    <div class="models">
+      <label>创意讨论<select id="chatModel"></select></label>
+      <label>开发与修复<select id="codeModel"></select></label>
+    </div>
+    <small>测试连接会向讨论模型发送一条简短请求。API 按实际用量计费。</small>
+  </div>
+  <p id="cliHint" hidden>使用本机 Codex CLI 的登录状态与额度。</p>
+  <div id="aiResult" role="status"></div>
+  <div class="aiButtons">
+    <button id="forgetKey">移除密钥</button><div class="spacer"></div>
+    <button class="outline" id="testKey">测试连接</button>
+    <button class="primary" id="saveAI">保存设置</button>
+  </div>
+</dialog>
 <dialog id="shelf">
   <div class="title"><h2>我的游戏</h2><button class="icon" id="close" title="关闭"><i data-icon="x"></i></button></div>
   <div id="groups"></div>

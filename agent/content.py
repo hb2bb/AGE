@@ -50,10 +50,10 @@ def scripts(game):
     mods=game.get("modules",{})
     require(isinstance(mods,dict) and mods.keys()<=(CODES.keys()|{"test"}),"unknown module group")
     for group,files in mods.items():
-        require(isinstance(files,dict) and 1<=len(files)<=24,"invalid module list")
+        require(isinstance(files,dict) and 1<=len(files)<=24,"invalid module list，移除空模块组，每组须含 1 到 24 个命名脚本")
         for key,code in sorted(files.items()):
             require(re.fullmatch("[a-z][a-z0-9_]{0,31}",key) and not re.fullmatch("con|prn|aux|nul|com[0-9]|lpt[0-9]",key)
-                    and isinstance(code,str) and code.strip(),"invalid JS module")
+                    and isinstance(code,str) and code.strip(),"invalid JS module，模块名须为小写字母、数字或下划线，代码不能为空")
             yield group,key,code
 
 
@@ -139,13 +139,13 @@ def validate(pkg,*,simulation_only=False):
     require(isinstance(g["config"],dict),"config must be an object")
     require(isinstance(g["palette"],list) and len(g["palette"])==3 and all(isinstance(c,str) and re.fullmatch("#[a-fA-F0-9]{6}",c) for c in g["palette"]),"palette needs three colors")
     require(isinstance(r,dict) and set(r)=={"until","inputs","expect"} and type(r["until"])==int and 0<r["until"]<=180000,"bad replay")
-    require(isinstance(r["expect"],dict) and r["expect"] and all(type(v) in (str,int,float,bool) and v!="" for v in r["expect"].values()),"expect needs a meaningful scalar")
+    require(isinstance(r["expect"],dict) and r["expect"] and all(type(v) in (str,int,float,bool) and v!="" for v in r["expect"].values()),"expect needs a meaningful scalar，每项必须是状态顶层字段与数字、布尔值或非空字符串的精确匹配。不能填数组、对象、空串或比较表达式")
     require(isinstance(r["inputs"],list) and 1<=len(r["inputs"])<=4096,"replay needs player inputs")
     last=0
     for a in r["inputs"]:
         require(isinstance(a,list) and len(a)==2 and type(a[0])==int and last<=a[0]<=r["until"] and isinstance(a[1],str),"invalid replay input")
         last,key=a
-        require(valid_action(key),"bad action "+key[:60])
+        require(valid_action(key),"bad action "+key[:60]+"。请检查所有输入，横坐标 0 到 539，纵坐标 0 到 959")
     if simulation_only:
         list(scripts(g))
     else:

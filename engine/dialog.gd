@@ -26,6 +26,16 @@ var creation_mode = 1
 var editing = false
 var brief={}
 var qa={}
+var settings_open=false
+var usage_note=""
+
+func ai_name():
+	return "DeepSeek" if studio.catalog.get("ai",{}).get("provider","codex")=="deepseek" else "Codex CLI"
+
+func refresh_ai():
+	if settings_open and not ticket:
+		settings_open=false
+		request_backend("aiStatus",{})
 var queued=""
 var concept=""
 var rounds=0
@@ -155,6 +165,7 @@ func preview_design(data):
 	hints=false
 
 func _ready():
+	get_window().focus_entered.connect(refresh_ai)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	position = Vector2(840,0)
 	size = Vector2(600,900)
@@ -309,6 +320,8 @@ func request_backend(kind,request):
 	if ticket:
 		return
 	request["op"]=kind
+	if kind in ["discuss","generate","author","ask","design"]:
+		request["expectedProvider"]=studio.catalog.get("ai",{}).get("provider","codex")
 	composer.release_focus()
 	var folder = ProjectSettings.globalize_path("res://build/dialogs")
 	DirAccess.make_dir_recursive_absolute(folder)
@@ -323,7 +336,7 @@ func request_backend(kind,request):
 	file.close()
 	var runtime=preload("res://engine/runtime_path.gd").python()
 	op=kind
-	status={"discuss":"正在整理你的想法…","generate":"正在制作游戏、绘制美术、生成音效并测试…","author":"Agent 正在编写玩法、美术、动画与声音并测试…","commit":"正在复测并保存项目…","design":"正在设计关卡并自动试玩…" if creation_mode!=1 else "等待 Codex 设计并验证关卡…","publish":"正在复测并创建项目…","ask":"等待 Codex 回复…","save":"正在复测并保存…","palette":"正在生成对比截图…","analyze":"正在进行四组回放…","playtest":"正在对照模拟并抽查画面…" if request.get("visual",false) else "正在无渲染试玩…","share":"正在验证并导出分享包…","export-media":"正在导出精灵和音效…"}.get(kind,"正在读取项目…")
+	status={"discuss":"正在整理你的想法…","generate":"正在制作游戏、绘制美术、生成音效并测试…","author":"Agent 正在编写玩法、美术、动画与声音并测试…","commit":"正在复测并保存项目…","design":"正在设计关卡并自动试玩…" if creation_mode!=1 else "等待 AI 设计并验证关卡…","publish":"正在复测并创建项目…","ask":"等待 AI 回复…","save":"正在复测并保存…","palette":"正在生成对比截图…","analyze":"正在进行四组回放…","playtest":"正在对照模拟并抽查画面…" if request.get("visual",false) else "正在无渲染试玩…","share":"正在验证并导出分享包…","export-media":"正在导出精灵和音效…"}.get(kind,"正在读取项目…")
 	if planning():
 		studio.board.set_waiting(true,kind=="generate")
 	last_elapsed=-1
@@ -354,7 +367,7 @@ func _process(_delta):
 			last_elapsed=elapsed
 			var stage_file="res://build/dialogs/"+ticket+".stage"
 			var stage=FileAccess.get_file_as_string(stage_file) if FileAccess.file_exists(stage_file) else ""
-			var label={"simulation":"正在编写玩法与测试","test":"正在无渲染试玩并核对回放","presentation":"正在制作美术、动画与音效","generate":"Codex 正在生成修改","repair":"Codex 正在修复验证问题","validate":"正在验证资源、绘图与回放"}.get(stage,"正在处理请求")
+			var label={"simulation":"正在编写玩法与测试","test":"正在无渲染试玩并核对回放","presentation":"正在制作美术、动画与音效","generate":"AI 正在生成修改","repair":"AI 正在修复验证问题","validate":"正在验证资源、绘图与回放"}.get(stage,"正在处理请求")
 			status="%s    ·    %02d:%02d"%[label,int(elapsed/60),elapsed%60]
 			queue_redraw()
 		if elapsed>=2 and not OS.is_process_running(proc) and not FileAccess.file_exists(path):
@@ -381,6 +394,18 @@ func _process(_delta):
 		entry("本地提示",str(data.get("error","无效返回")) if data else "没有收到有效回复。",false)
 		queue_redraw()
 		return
+	if op=="aiStatus":
+		studio.catalog.ai=data.ai
+		usage_note=""
+		queue_redraw()
+		return
+	if data.has("usage"):
+		var total=0
+		for item in data.usage:
+			total+=int(item.input)+int(item.output)
+		usage_note="   ·   %d tokens"%total
+		if data.has("estimatedCny"):
+			usage_note+="   ·   约 ¥%.3f–%.3f"%data.estimatedCny
 	if op=="rewind":
 		var next=queued
 		queued=""
@@ -528,23 +553,23 @@ func _draw():
 			pill(30,557,156,41,"分析难度")
 			pill(197,557,167,41,"试一套新配色")
 		pill(375,557,195,41,"查看当前状态")
-	var hint=["使用内置示例，仅支持部分规则。","由 Codex 编写游戏代码和资源，可按需定义玩法。","按当前游戏的关卡和规则创建副本，可改名和换色。"][creation_mode]
+	var hint=["使用内置示例，仅支持部分规则。","由 AI 编写游戏代码和资源，可按需定义玩法。","按当前游戏的关卡和规则创建副本，可改名和换色。"][creation_mode]
 	if planning():
 		hint="发送只讨论创意，点击「生成游戏」开始制作。"
 	line_text(31,636,status if status else hint if creating else "本地工具    ·    不调用 AI" if not pending else "应用前将复测回放，并检查源文件是否变化。",15,MUTED)
 	draw_rect(Rect2(30,659,540,173),Color("19222f"))
 	draw_rect(Rect2(30,659,540,173),MINT if composer.has_focus() else LINE,false,1)
-	line_text(46,808,"本地创作" if creating and creation_mode!=1 else "Codex CLI" if studio.catalog.get("codex",false) else "未发现 Codex CLI",15,MUTED)
+	line_text(46,808,ai_name()+"   ·   AI 设置"+usage_note,15,MINT)
 	pill(429,778,125,40,"发送  ↑" if not ticket else "处理中",not ticket)
 	var footer="发送会提交当前配置、状态和最近对话"
 	if creating:
-		footer="发送需求、源码、记忆和近期对话给 Codex" if creation_mode==1 else "只在本机处理，保存前不会创建游戏项目"
+		footer="发送需求、源码、记忆和近期对话给 "+ai_name() if creation_mode==1 else "只在本机处理，保存前不会创建游戏项目"
 	if studio.pkg.game.template=="agent" and (not creating or creation_mode==2):
-		footer="发送需求、源码、记忆和近期对话给 Codex"
+		footer="发送需求、源码、记忆和近期对话给 "+ai_name()
 	if qa:
-		footer="发送需求、源码、记忆、近期对话和试玩报告给 Codex"
+		footer="发送需求、源码、记忆、近期对话和试玩报告给 "+ai_name()
 	if planning():
-		footer="发送创意、方案和近期对话给 Codex"
+		footer="发送创意、方案和近期对话给 "+ai_name()
 	line_text(30,868,footer+("  ·  ⌘ + Return" if OS.get_name()=="macOS" else "  ·  Ctrl + Enter"),14,MUTED)
 
 func handle(e):
@@ -573,6 +598,13 @@ func handle(e):
 		send("ask")
 		return true
 	if chat and not ticket:
+		if Rect2(36,782,320,42).has_point(p):
+			var python=preload("res://engine/runtime_path.gd").python()
+			var server=ProjectSettings.globalize_path("res://agent/webstudio.py")
+			settings_open=OS.create_process(python,[server,"--settings"],false)!=-1
+			status="请在浏览器中保存设置，回到这里后生效。" if settings_open else "无法启动本机 AI 设置。"
+			queue_redraw()
+			return true
 		if creating and Rect2(230,17,148,38).has_point(p):
 			finish_design(false)
 		elif creating and p.y>=557 and p.y<=598 and p.x>=30 and p.x<=570:

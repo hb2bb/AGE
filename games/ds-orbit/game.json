@@ -1,0 +1,29 @@
+{
+  "title": "引力邮差",
+  "controls": "按住邮船拖拽蓄力，松手弹射；虚线为预测轨迹，利用行星引力弯曲航线，把信件送入发光接收环。",
+  "palette": [
+    "#0d1b2a",
+    "#f4a261",
+    "#2ec4b6"
+  ],
+  "config": {
+    "seed": 7,
+    "power": 4,
+    "maxSpeed": 900,
+    "maxDragDist": 200,
+    "shipRadius": 12,
+    "goalRadius": 40,
+    "goalPull": 400,
+    "goalPullRadius": 220,
+    "maxLevel": 2,
+    "maxRetries": 3,
+    "planetGravity": 15000000,
+    "starGravity": 12000000,
+    "planetRadius": 70,
+    "starRadius": 55
+  },
+  "template": "agent",
+  "scene": "canvas",
+  "protocol": 2,
+  "id": "ds-orbit"
+}

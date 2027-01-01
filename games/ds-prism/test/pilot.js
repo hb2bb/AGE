@@ -1,0 +1,2 @@
+function play(s,ms,config){if(!s.started){return 'press:100:100';}if(s.pendingClear)return '';for(var i=0;i<s.mirrors.length;i++){var m=s.mirrors[i];if(m.dir===0){var p=cellCenter(m.c,m.r);return 'press:'+p.x+':'+p.y;}}return '';}
+function cellCenter(c,r){var top=220,left=45,size=90;return{x:left+c*size+size/2,y:top+r*size+size/2};}

@@ -10,9 +10,9 @@ import tempfile
 from pathlib import Path
 
 if __package__:
-    from . import age
+    from . import age,provider
 else:
-    import age
+    import age,provider
 
 
 def merge(source, changes):
@@ -155,7 +155,8 @@ def studio_data(name,ms=None):
     until = games[selected]["replay"]["until"]
     stamp = min(12600,until//2) if ms is None else ms
     age.check(0<=stamp<=until,"time outside replay")
-    return {"codex":bool(codex_path()),"games":games,"selected":selected,"ms":stamp,"sprites":age.sprites(),
+    ai=provider.public()
+    return {"ai":ai,"codex":ai["provider"]=="codex" and bool(codex_path()),"games":games,"selected":selected,"ms":stamp,"sprites":age.sprites(),
             "textures":sorted(f.stem for f in age.TEXTURES.glob("*.json")),"skipped":skipped}
 
 

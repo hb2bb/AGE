@@ -1,0 +1,16 @@
+{
+  "title": "霓虹拳台",
+  "controls": "左半屏/左方向键/← 闪避左侧攻击，右半屏/右方向键/→ 闪避右侧攻击。J 左拳，K 右拳。对手破绽时快速点左-右-左，两拍内完成上勾拳。",
+  "palette": [
+    "#0B0F2A",
+    "#2B1550",
+    "#FF3B3B"
+  ],
+  "config": {
+    "seed": 7
+  },
+  "template": "agent",
+  "scene": "canvas",
+  "protocol": 2,
+  "id": "ds-pulse"
+}
