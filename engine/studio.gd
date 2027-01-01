@@ -10,6 +10,7 @@ const AMBER = Color("ffc067")
 const FRAME = Rect2(231,108,378,672)
 const TRACK = Rect2(129,850,622,6)
 var dialog
+var library=preload("res://engine/library.gd").new()
 var board=preload("res://engine/creative_board.gd").new()
 var chooser = OptionButton.new()
 var host
@@ -44,7 +45,7 @@ var selection_box = ReferenceRect.new()
 
 func _ready():
 	get_window().content_scale_size = Vector2i(1440,900)
-	get_window().title = "AGE Studio  •  0.12.1"
+	get_window().title = "AGE Studio  •  1.0.0"
 	font.font_names = preload("res://engine/runtime_path.gd").fonts()
 	stage.size = Vector2i(540,960)
 	stage.disable_3d = true
@@ -80,6 +81,9 @@ func _ready():
 	dialog = preload("res://engine/dialog.gd").new()
 	dialog.studio = self
 	add_child(dialog)
+	library.studio=self
+	library.hide()
+	add_child(library)
 	switch_game(int(catalog.selected),int(catalog.ms))
 	var args = OS.get_cmdline_user_args()
 	if args.size()>2:
@@ -291,6 +295,14 @@ func _draw():
 	text_at(30,191,"540 × 960",14,DIM)
 	if mode<2:
 		button(26,217,184,45,"创作中" if dialog.creating else "＋ 新建游戏",not dialog.creating and not dialog.ticket and not dialog.pending,not dialog.ticket and not dialog.pending)
+		if not dialog.creating:
+			button(26,275,184,43,"我的游戏")
+		if pkg.game.template=="agent" and (not dialog.creating or dialog.draft):
+			button(26,347,184,43,"试玩评估")
+			if not dialog.creating:
+				button(26,401,184,43,"项目记忆")
+				button(26,455,184,43,"导出美术与音效")
+				button(26,509,184,43,"分享游戏")
 	text_at(649,121,"项目   /   %02d"%catalog.games.size(),15,DIM)
 	if catalog.skipped:
 		text_at(649,153,"无效项目  %02d"%catalog.skipped.size(),14,AMBER)
@@ -470,6 +482,9 @@ func audio_asset(key):
 func _input(e):
 	if dialog==null:
 		return
+	if library.visible:
+		library.handle(e)
+		return
 	if board.visible:
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and board.ACTION.has_point(e.position):
 			dialog.board_action()
@@ -479,6 +494,16 @@ func _input(e):
 	if mode<2 and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and Rect2(26,217,184,45).has_point(e.position):
 		dialog.begin_design()
 		return
+	if mode<2 and e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+		if Rect2(26,275,184,43).has_point(e.position) and not dialog.creating:
+			library.open()
+			return
+		if pkg.game.template=="agent" and not dialog.ticket and not dialog.pending:
+			for i in 4:
+				if Rect2(26,347+i*54,184,43).has_point(e.position) and (not dialog.creating or (i==0 and dialog.draft)):
+					dialog.show_chat(true)
+					dialog.request_backend(["playtest","memory","export-media","share"][i],{"game":pkg.game.id,"draft":dialog.draft})
+					return
 	if not (dragging and e is InputEventMouse) and dialog.handle(e):
 		return
 	if e is InputEventKey:

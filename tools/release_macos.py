@@ -17,7 +17,7 @@ from macos.icon import icns
 ROOT=release.ROOT
 SOURCE=ROOT/"tools/macos"
 CACHE=release.CACHE/"mac"
-VERSION="0.12.1"
+VERSION="1.0.0"
 MACS={"arm64":("aarch64","13.0",0x0100000C),"x86_64":("x86_64","11.0",0x01000007)}
 MANIFEST=json.loads((SOURCE/"manifest.json").read_bytes())
 BASE="AGE Studio/AGE Studio.app/Contents/"

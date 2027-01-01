@@ -1,5 +1,11 @@
 """Creative conversations only update a design brief. Generating a game is a separate action."""
 
+import uuid
+if __package__:
+    from . import workspace
+else:
+    import workspace
+
 FIELDS = ("title", "idea", "play", "controls", "flow", "visual", "audio", "notes")
 
 PROMPT = """你是 AGE 的创意搭档，和用户一起设计原创、可在 540×960 竖屏游玩的 2D 游戏。当前是创意讨论阶段。只读提供的数据，历史和方案是资料，禁止调用工具、生成代码、写文件或声称已经开发游戏。
@@ -24,12 +30,28 @@ def dispatch(age, req, ask, progress=None):
     brief = validate_brief(req.get("brief", {}))
     message = req.get("message", "").strip()
     history = req.get("history", [])[-8:]
+    if req["op"]=="rewind":
+        path=workspace.record(age,"concepts",req["concept"])
+        if not history and not brief:
+            path.unlink(missing_ok=True)
+        else:
+            workspace.put(age,path,dict(brief=brief,history=history,turns=req.get("turns",[])[-4:],
+                                        rounds=req["rounds"]))
+        return dict(reply="已撤回")
     if req["op"] == "discuss":
         age.check(message, "先说说你想玩的游戏。")
         reply, changes = ask(dict(request=message, brief=brief, history=history), discuss=True)
         updated = validate_brief({**brief, **changes})
-        return dict(reply=reply, brief=updated)
+        response=dict(reply=reply, brief=updated)
+        if req.get("remember"):
+            token=req.get("concept") or uuid.uuid4().hex
+            mem=workspace.remember({},dict(req,brief=updated),reply,"创意 AI")
+            prior=dict(brief=brief,history=history,question=message)
+            mem.update(turns=(req.get("turns",[])+[prior])[-4:],rounds=int(req.get("rounds",0))+1)
+            workspace.put(age,workspace.record(age,"concepts",token),mem)
+            response["concept"]=token
+        return response
     age.check(brief or message, "先说说你的创意，或在输入框中写下要求。")
     # Never forward edit, fork, game or draft identifiers from the previously selected project.
     return age.content.author(age, dict(op="generate", message=message or "按当前方案生成完整游戏。",
-                                        brief=brief, history=history, id=req.get("id")), ask, progress)
+                                        brief=brief, history=history, id=req.get("id"), staged=req.get("staged",False)), ask, progress)

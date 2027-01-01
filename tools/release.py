@@ -13,7 +13,7 @@ from agent import age
 OUT = ROOT/"release"
 CACHE = ROOT/".tools/dist"
 BASE = "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/"
-ARCHIVE = OUT/"AGE-Studio-0.12.1-win64.zip"
+ARCHIVE = OUT/"AGE-Studio-1.0.0-win64.zip"
 SAMPLES = "beat-boxing ember-patrol fox-garden moon-garden neon-watch nova-rush rain-guard star-drift moon-draw sky-forge spark-trail tide-watch star-candy iron-dawn sky-reef".split()
 
 
@@ -37,7 +37,7 @@ def sample_files():
         folder=ROOT/"games"/name
         files=["game.json","replay.json"]
         if (folder/"simulation.js").exists():
-            files=list(age.content.FILES)
+            files=list(age.content.FILES)+[f.relative_to(folder) for f in folder.glob("*/*.js")]
         elif age.source.layout(folder):
             files=[k+".json" for k in age.source.GROUPS]+["design.json","tests/replay.json"]
         if (folder/"gameplay.gd").exists():

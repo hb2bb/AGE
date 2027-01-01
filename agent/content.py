@@ -9,6 +9,11 @@ import sys
 import tempfile
 import time
 import uuid
+from copy import deepcopy
+if __package__:
+    from . import workspace
+else:
+    import workspace
 
 CODES={"simulation":"simulation.js","view":"view.js","art":"assets.js"}
 FILES=["game.json",*CODES.values(),"tests/replay.json"]
@@ -19,6 +24,9 @@ patch 为 JSON 字符串，第一次开发给完整对象，之后只返回变�
 simulation 必须定义 function init(config) 返回 JSON 状态对象 s，function update(s,dt) 固定每秒60次 dt秒，function input(s,e) 处理 down:a/up:a/down:space 等小写键名 e.type,e.key 或 press:x:y/drag:x:y/release:x:y 事件 e.type,e.x,e.y,e.ms。状态全部放在 s 内，s.result 非空字符串时结束。可用 s.entities 数组，每项含 id,x,y 等。emit("自定义英文事件名",{pitch:1}) 播放同名音效。输入后立即更新状态，第一下输入启动游戏。
 view 定义 function draw(s,ms,config)，在 540×960 竖屏上用快照绘制场景角色、动画、UI、操作说明和结算。少于 2500 指令。rect(x,y,w,h,color,radius=0),circle(x,y,r,color),line(x1,y1,x2,y2,color,width=2),poly([x1,y1,x2,y2,x3,y3,...],color),text(文本,x中心,y基线,字号,color),sprite(名称,x中心,y中心,宽,弧度=0,水平翻转=false,透明度=1,帧编号=-1自动)。颜色#RRGGBB或#RRGGBBAA。
 art 定义 function assets(config) 返回 {sprites:{名称:{colors:["#RRGGBB",...],frameMs:120,frames:[[每行一个字符串],...] }},sounds:{名称:pcm(120,(t,u,i)=>Math.sin(t*800)*(1-u))}}。名称及事件匹配 [a-z][a-z0-9_]{0,22}。自制逐帧像素画，点透明，0123456789abcdef 为调色板下标，矩形同尺寸，最多96×96，1到32帧，frameMs 25..5000。可以程序绘制，结合 view 矢量。为动作设计原创非音乐音效，pcm(10到2000毫秒,采样函数)，t 秒，u 进度，i 下标，返回-1到1，24kHz。亦可用 {wave:"thump",start:300,end:70,ms:180,gain:85}，wave 可选 sine,noise,triangle,chime,thump，频率30..8000，35..1500毫秒，gain 1..95。素材总量395KB。
+可以追加 modules 对象，按需拆分独立职责，例如 {"simulation":{"collision":"function hit(){}"},"view":{"hud":"function hud(){}"}}，每层最多24个模块，名称小写字母开头仅含小写字母数字下划线，按名字排序拼接在对应入口前。不要使用 import。memory 是项目的创意和历史需求，最新要求优先。
+可选 modules.test 只在独立试玩环境中运行，建议在模块 pilot 中实现 function play(s,ms,config)，每250毫秒读取当前状态，返回一个合法操作字符串（如 "press:270:480"）或空字符串。依据实时状态做决策，不得针对时间表硬编码结果。测试代码不进入正式游戏。
+可用 AGE.hit(a,b) 判断中心坐标 x,y,w,h 矩形相交、AGE.ease(t) 平滑插值、AGE.beat(ms,bpm) 返回小数拍数。art 可用 AGE.sheet(w,h,colors,帧数,frameMs,(p,i)=>{p.box(x,y,w,h,颜色下标);p.disk(x,y,r,颜色下标);p.dot(x,y,颜色下标)}) 生成精灵，AGE.fx(ms,起始Hz,结束Hz,噪声占比0到1) 制作音效。
 """
 
 
@@ -38,28 +46,74 @@ def _pack(raw):
     return ans
 
 
+def scripts(game):
+    mods=game.get("modules",{})
+    require(isinstance(mods,dict) and mods.keys()<=(CODES.keys()|{"test"}),"unknown module group")
+    for group,files in mods.items():
+        require(isinstance(files,dict) and 1<=len(files)<=24,"invalid module list")
+        for key,code in sorted(files.items()):
+            require(re.fullmatch("[a-z][a-z0-9_]{0,31}",key) and not re.fullmatch("con|prn|aux|nul|com[0-9]|lpt[0-9]",key)
+                    and isinstance(code,str) and code.strip(),"invalid JS module")
+            yield group,key,code
+
+
+def expanded(game):
+    out=game.copy()
+    groups={k:[] for k in CODES}
+    for group,key,code in scripts(game):
+        if group!="test":
+            groups[group].append(code)
+    for group,items in groups.items():
+        if items:
+            out[group]="\n;\n".join(items+[game[group]])
+    out.pop("modules",None)
+    return out
+
+
+def split(game):
+    plain=game.copy()
+    files={f:plain.pop(k) for k,f in CODES.items()}
+    for group,key,code in scripts(game):
+        files[f"{group}/{key}.js"]=code
+    plain.pop("modules",None)
+    return plain,files
+
+
 def compile_media(game):
+    game=expanded(game)
     return _pack(json.dumps({k:game[k] for k in ("art","config")},ensure_ascii=False,allow_nan=False).encode())
 
 
 def read_source(folder,read):
-    require({p.name for p in folder.iterdir()}=={"game.json","tests",*CODES.values()},"unexpected project files")
+    extra={p.name for p in folder.iterdir()}-{"game.json","tests",*CODES.values()}
+    require(extra<=(CODES.keys()|{"test"}),"unexpected project files")
     require((folder/"tests").resolve()==folder/"tests","linked tests forbidden")
     require({p.name for p in (folder/"tests").iterdir()}=={"replay.json"},"unexpected tests")
     for f in FILES:
         path=folder/f
         require(path.resolve()==path and path.is_file() and path.stat().st_size<=380000,"invalid project path")
     game=read(folder/"game.json")
-    require(isinstance(game,dict) and not set(game)&CODES.keys(),"scripts belong in JS files")
+    require(isinstance(game,dict) and not set(game)&(CODES.keys()|{"modules"}),"scripts belong in JS files")
     for k,f in CODES.items():
         game[k]=(folder/f).read_text("utf-8")
+    total=0
+    for group in extra:
+        d=folder/group
+        require(d.resolve()==d and d.is_dir(),"invalid module path")
+        items={}
+        for p in d.iterdir():
+            require(p.resolve()==p and p.is_file() and p.suffix==".js" and len(items)<24,"invalid JS file")
+            total+=p.stat().st_size
+            require(total<380000,"modules too large")
+            items[p.stem]=p.read_text("utf-8")
+        game.setdefault("modules",{})[group]=items
     return game,read(folder/"tests/replay.json")
 
 
 def validate(pkg):
     require(set(pkg)=={"game","replay"},"expected game and replay")
     g,r=pkg["game"],pkg["replay"]
-    require(set(g)==set(META)|CODES.keys()|{"id","title","controls","palette","config"} and
+    require(set(g)-{"modules"}==set(META)|CODES.keys()|{"id","title","controls","palette","config"} and
             all(g[k]==v for k,v in META.items()),"invalid agent manifest")
     require(len(json.dumps(pkg,ensure_ascii=False,indent=2,allow_nan=False).encode())<380000,"project exceeds 380 KB")
     for k,n in {"title":40,"controls":500,**dict.fromkeys(CODES,260000)}.items():
@@ -90,6 +144,8 @@ def test_project(age,pkg):
     for k,v in pkg["replay"]["expect"].items():
         require(report.get(k)==v,f"回放 {k} 预期 {v}，实际 {str(report.get(k))[:120]}。检查游戏实现和输入，保持断言有效。")
     age.run(pkg,"preview")
+    if "test" in pkg["game"].get("modules",{}):
+        age.qa.run(age,pkg,pilot_only=True)
     return report
 
 
@@ -97,41 +153,49 @@ AUTHOR_SECONDS=600
 # Leave time for validation before older Studio clients stop polling at 800 seconds.
 AUTHOR_DEADLINE=660
 EDIT_PROMPT="""已有项目优先用局部修改，避免重写长脚本。允许 patch 附加 edits 数组，每项格式 {"field":"view","find":"原文中唯一的连续文本","replace":"新文本"}。
-field 只能是 simulation、view、art。按顺序逐条替换，find 必须逐字匹配且仅出现一次，保留缩进和换行，不用省略号、正则或行号。
+field 可以是 simulation、view、art 或已有模块路径如 simulation/collision。按顺序逐条替换，find 必须逐字匹配且仅出现一次，保留缩进和换行，不用省略号、正则或行号。
 同一字段不可同时整体提交和局部替换。未修改的内容省略，其他字段仍整体提交。修改后保持操作、视觉、资源与回放一致。"""
 
 
 def apply_changes(source,patch):
-    require(isinstance(patch,dict) and set(patch)<={"title","controls","palette","config",*CODES,"replay","edits"},"只允许项目字段")
-    changed={**source,**patch}
+    require(isinstance(patch,dict) and set(patch)<={"title","controls","palette","config",*CODES,"replay","edits","modules"},"只允许项目字段")
+    changed=deepcopy({**source,**patch})
     edits=changed.pop("edits",[])
     require(isinstance(edits,list) and len(edits)<=96,"局部修改最多 96 处")
     for i,edit in enumerate(edits,1):
         require(isinstance(edit,dict) and set(edit)=={"field","find","replace"} and
                 all(isinstance(v,str) for v in edit.values()),f"第 {i} 处修改格式无效")
         key,find=edit["field"],edit["find"]
-        require(key in CODES and isinstance(source.get(key),str) and key not in patch,
+        target=changed
+        if "/" in key:
+            group,key=key.split("/",1)
+            require("modules" not in patch and group in (*CODES,"test"),"模块冲突")
+            target=changed.get("modules",{}).get(group,{})
+            valid=isinstance(target,dict) and isinstance(target.get(key),str)
+        else:
+            valid=key in CODES and isinstance(source.get(key),str) and key not in patch
+        require(valid,
                 f"第 {i} 处只能修改已有脚本，不能和整份替换混用")
-        code=changed[key]
+        code=target[key]
         start=code.find(find)
         require(find and start>=0 and code.find(find,start+1)<0,
                 f"第 {i} 处在 {key} 中未唯一匹配。请使用原文和足够上下文重新提交全部修改。")
-        changed[key]=code.replace(find,edit["replace"],1)
-        require(len(changed[key])<=260000,key+" 过长")
+        target[key]=code.replace(find,edit["replace"],1)
+        require(len(target[key])<=260000,key+" 过长")
     return changed
 
 
 def author(age,req,ask,progress=None):
     notify=progress or (lambda _: None)
     age.OUT.mkdir(exist_ok=True)
-    drafts=age.OUT/"agent-drafts"
-    drafts.mkdir(exist_ok=True)
+    memory={}
     token=req.get("draft","") or uuid.uuid4().hex
     require(re.fullmatch("[0-9a-f]{32}",token),"invalid draft")
-    path=drafts/(token+".json")
+    path=workspace.record(age,"drafts",token)
     if req.get("draft"):
         saved=age.read(path)
         pkg,base=saved["pkg"],saved["base"]
+        memory=saved.get("memory",{})
         name=pkg["game"]["id"]
     elif req.get("edit"):
         name=req["game"]
@@ -139,6 +203,7 @@ def author(age,req,ask,progress=None):
         pkg=age.load(name)
         require(pkg["game"]["template"]=="agent","请在 Agent 项目中编辑")
         base=digest(pkg)
+        memory=workspace.memory(age,name)
     else:
         name=req.get("id") or "game-"+token[:10]
         pkg=age.load(req["fork"]) if req.get("fork") and age.directory(req["fork"]) else None
@@ -148,26 +213,32 @@ def author(age,req,ask,progress=None):
         require(req.get("draft") and pkg,"missing draft")
         notify("validate")
         test_project(age,pkg)
-        with tempfile.TemporaryDirectory(dir=age.OUT) as tmp:
+        with tempfile.TemporaryDirectory(dir=age.GAMES.parent) as tmp:
             new=Path(tmp)/name
             (new/"tests").mkdir(parents=True)
-            game=pkg["game"].copy()
-            for key,f in CODES.items():
-                (new/f).write_bytes(game.pop(key).encode())
+            game,files=split(pkg["game"])
+            for f,code in files.items():
+                (new/f).parent.mkdir(exist_ok=True)
+                (new/f).write_bytes(code.encode())
             age.write(new/"game.json",game)
             age.write(new/"tests/replay.json",pkg["replay"])
             if base:
-                require(digest(age.load(name))==base,"源文件已被更改，请重新载入")
+                old=age.load(name)
+                require(digest(old)==base,"源文件已被更改，请重新载入")
+                workspace.snapshot(age,name,old)
                 backup=age.OUT/"history"/name/str(time.time_ns())
                 backup.parent.mkdir(parents=True,exist_ok=True)
-                folder.rename(backup)
+                age.source.rename_directory(folder,backup)
             else:
                 require(not folder.exists(),"项目已存在")
             try:
-                new.rename(folder)
-            except OSError:
+                age.source.rename_directory(new,folder)
+                workspace.put(age,workspace.home(age)/"memory"/(name+".json"),memory)
+            except (OSError,ValueError):
+                if folder.exists() and not new.exists():
+                    age.source.rename_directory(folder,new)
                 if base:
-                    backup.rename(folder)
+                    age.source.rename_directory(backup,folder)
                 raise
         path.unlink()
         return dict(reply="已保存「"+game["title"]+"」，回放与画面检查已通过。",pkg=pkg)
@@ -176,24 +247,42 @@ def author(age,req,ask,progress=None):
     if pkg:
         fields["replay"]=pkg["replay"]
     payload=dict(request=req["message"],history=req.get("history",[])[-8:],source=fields)
+    if memory:
+        payload.update(memory=memory)
     if req["op"]=="generate":
         payload.update(complete=True,brief=req["brief"])
+    if pkg and req.get("qa"):
+        payload.update(playtest=req["qa"])
     if pkg and "frame" in req:
         payload["state"]=req["frame"].get("state",{})
+    if req.get("staged") and payload.get("complete"):
+        payload["phase"]="simulation"
     deadline=time.monotonic()+AUTHOR_DEADLINE
     for attempt in range(2):
         remaining=int(deadline-time.monotonic())
         if remaining<30:
             raise ValueError("本轮已到等待上限，未写入项目。请分次修改后重试。")
-        notify("repair" if attempt else "generate")
+        notify("repair" if attempt else payload.get("phase","generate"))
         try:
             reply,patch=ask(payload,author=True,timeout=min(AUTHOR_SECONDS,remaining))
             if not patch:
                 require(not attempt,"未返回修复内容。")
                 require(not payload.get("complete"),"需要完整项目代码和资源，请按创意生成可玩的游戏。")
                 return dict(reply=reply)
-            notify("validate")
+            if "phase" not in payload:
+                notify("validate")
             fields=apply_changes(fields,patch)
+            if payload.pop("phase",None)=="simulation" and not {"view","art"}<=fields.keys():
+                notify("presentation")
+                remaining=int(deadline-time.monotonic())
+                require(remaining>=30,"本轮时间不足，未保存项目")
+                reply,patch=ask(dict(payload,phase="presentation",source=fields),author=True,
+                                timeout=min(AUTHOR_SECONDS,remaining))
+                if isinstance(patch.get("modules"),dict) and isinstance(fields.get("modules"),dict):
+                    patch["modules"]={**fields["modules"],**patch["modules"]}
+                fields=apply_changes(fields,patch)
+            if req.get("staged") and not attempt:
+                notify("validate")
             game={k:v for k,v in fields.items() if k!="replay"}
             pkg={"game":dict(game,**META,id=name),"replay":fields.get("replay")}
             report=test_project(age,pkg)
@@ -205,10 +294,10 @@ def author(age,req,ask,progress=None):
         except (ValueError,TypeError,KeyError,RecursionError) as exc:
             if attempt:
                 raise ValueError("代码未通过验证，未修改项目。"+str(exc)[:450]) from exc
+            payload.pop("phase",None)
             payload.update(source=fields,repair=str(exc)[:700])
-    tmp=path.with_suffix(".tmp")
-    age.write(tmp,dict(pkg=pkg,base=base))
-    tmp.replace(path)
+    memory=workspace.remember(memory,req,reply)
+    workspace.put(age,path,dict(pkg=pkg,base=base,memory=memory))
     media=compile_media(game)
     note=f"\n已验证回放和绘图。{len(media['sprites'])} 组精灵，{len(media['sounds'])} 个音效。可继续调整或保存。"
     if payload.get("complete"):

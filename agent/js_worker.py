@@ -22,6 +22,39 @@ function random(){__seed=(Math.imul(__seed,1664525)+1013904223)>>>0;return __see
 Math.random=random;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), lerp=(a,b,k)=>a+(b-a)*k;
 const W=540,H=960;
+const AGE=Object.freeze({
+  hit:(a,b)=>Math.abs(a.x-b.x)*2<a.w+b.w && Math.abs(a.y-b.y)*2<a.h+b.h,
+  beat:(ms,bpm)=>ms*bpm/60000,
+  ease(t){t=clamp(t,0,1);return t*t*(3-2*t)},
+  sheet(w,h,colors,n,frameMs,paint){
+    if(![w,h,n].every(Number.isInteger)||w<1||h<1||w>96||h>96||n<1||n>32)throw Error("sheet size");
+    const frames=[];
+    for(let i=0;i<n;i++){
+      const rows=Array.from({length:h},()=>Array(w).fill("."));
+      const dot=(x,y,c)=>{
+        x=Math.round(x);y=Math.round(y);
+        if(x>=0&&y>=0&&x<w&&y<h)rows[y][x]=c==="."?".":c.toString(16);
+      };
+      function box(x,y,a,b,c){
+        for(let j=Math.max(0,Math.round(y));j<Math.min(h,y+b);j++)
+          for(let k=Math.max(0,Math.round(x));k<Math.min(w,x+a);k++)dot(k,j,c);
+      }
+      function disk(x,y,r,c){
+        for(let j=Math.max(0,Math.ceil(y-r));j<=Math.min(h-1,y+r);j++)
+          for(let k=Math.max(0,Math.ceil(x-r));k<=Math.min(w-1,x+r);k++)
+            if((x-k)**2+(y-j)**2<=r*r)dot(k,j,c);
+      }
+      paint({dot,box,disk},i);
+      frames.push(rows.map(row=>row.join("")));
+    }
+    return {colors,frames,frameMs};
+  },
+  fx(ms,a,b,noise=0){
+    const mix=clamp(noise,0,1);
+    return pcm(ms,(t,u)=>Math.min(1,t*600)*(1-u)**2*
+      ((1-mix)*Math.sin(2*Math.PI*t*lerp(a,b,u/2))+mix*(random()*2-1)));
+  }
+});
 """
 SIM=r"""
 let __s,__at=0,__tick=0,__cfg,__events=[];

@@ -1,10 +1,10 @@
 import argparse
 if __package__:
     from .parts import compose
-    from . import balance,source,gameplay,content
+    from . import balance,source,gameplay,content,publish,qa
 else:
     from parts import compose
-    import balance,source,gameplay,content
+    import balance,source,gameplay,content,publish,qa
 import base64
 import random
 import struct
@@ -449,13 +449,12 @@ def watch(name, pkg):
     cmd = [GODOT, "--path", str(ROOT)]
     if not (ROOT / ".godot/imported").exists():
         subprocess.run(cmd+["--headless","--import"],check=True,timeout=120)
-    files = list(directory(name).rglob("*.json"))
-    files.extend(directory(name).glob("*.js"))
-    files.extend(ROOT/"framework"/f for f in ("parts.json","sprites.json"))
+    config_files=[ROOT/"framework"/f for f in ("parts.json","sprites.json")]
 
     def snapshot():
         code=directory(name)/"gameplay.gd"
-        return [(f.name,f.stat().st_mtime_ns) for f in files+sorted(TEXTURES.glob("*.json"))]+[code.stat().st_mtime_ns if code.exists() else None]
+        files=sorted(f for f in directory(name).rglob("*") if f.suffix in (".js",".json"))
+        return [(str(f),f.stat().st_mtime_ns) for f in files+config_files+sorted(TEXTURES.glob("*.json"))]+[code.stat().st_mtime_ns if code.exists() else None]
 
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
         path = Path(folder)/"preview.json"
@@ -507,7 +506,7 @@ def create_game(name,template,seed=None):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("command", choices="invent export-media lint design studio sample edit plan analyze tune watch parts import-sprite generate review check capabilities lobby create validate inspect build play replay test capture".split())
+    p.add_argument("command", choices="share playtest invent export-media lint design studio sample edit plan analyze tune watch parts import-sprite generate review check capabilities lobby create validate inspect build play replay test capture".split())
     p.add_argument("game", nargs="?", default="beat-boxing")
     p.add_argument("--ms", type=int)
     p.add_argument("--visible", action="store_true")
@@ -523,6 +522,10 @@ def main():
     p.add_argument("--output",type=Path)
     args = p.parse_args()
     op, name = args.command, args.game
+    if op=="share":
+        return publish.share(sys.modules[__name__],name,args.output)
+    if op=="playtest":
+        return qa.run(sys.modules[__name__],load(name))
     if op=="invent":
         if __package__:
             from . import dialog
@@ -542,14 +545,14 @@ def main():
         return result
     if op=="export-media":
         directory(name)
-        folder=args.output or Path(os.environ.get("AGE_ART_ROOT",str(Path(r"D:\amazing_project\游戏素材\AGE") if Path(r"D:\amazing_project\游戏素材").exists() else Path.home()/"Pictures"/"AGE")))/name/str(time.time_ns())
+        folder=args.output or publish.assets_dir(name)
         return content.export(sys.modules[__name__],name,folder)
     if op=="lint":
         game=load(name)["game"]
         runtime=gameplay.runtime(game)
         if game["template"]=="agent":
             plan=run(load(name),"preview")
-            return dict(ok=True,game=name,protocol=2,files=content.FILES,events=len(plan["events"]),
+            return dict(ok=True,game=name,protocol=2,files=content.FILES+[f"{g}/{k}.js" for g,k,_ in content.scripts(game)],events=len(plan["events"]),
                         sprites=list(runtime["media"]["sprites"]),sounds=list(runtime["media"]["sounds"]))
         tables=runtime.get("tables",{})
         return dict(ok=True,game=name,template=game["template"],

@@ -88,6 +88,8 @@ class Game:
             age.check(age.source.read_source(self.folder,age.read)[0]==original and self.inspect()==before,"source changed during preview")
             history = age.OUT/"history"/self.name
             history.mkdir(parents=True,exist_ok=True)
+            if original["template"]=="agent" and original!=changed:
+                age.content.workspace.snapshot(age,self.name,before)
             report["backup"] = age.source.save(self.folder,changed,history)
             report["saved"] = True
         age.write(age.OUT/(self.name+".compare.json"),report)

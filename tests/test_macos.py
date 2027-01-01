@@ -22,7 +22,11 @@ class MacPaths(unittest.TestCase):
         project.mkdir(parents=True)
         (project/"game.json").write_text("seed")
         (kit/"project.godot").write_text("first")
+        old=data/"versions/old/build/agent-drafts"
+        old.mkdir(parents=True)
+        (old/"draft.json").write_text("old")
         root,games=prepare(kit,data,"one")
+        self.assertEqual((data/".age-studio/drafts/draft.json").read_text(),"old")
         self.assertTrue((root/"build").is_dir())
         self.assertFalse((root/"games").exists())
         game=games/"demo/game.json"
@@ -50,4 +54,3 @@ class MacPaths(unittest.TestCase):
         with patch.dict(os.environ,{"AGE_CODEX":"","CODEX_APP_RUNTIME_CLI_PATH":""}),patch.object(sdk.sys,"platform","darwin"),patch.object(sdk.shutil,"which",return_value="/opt/homebrew/bin/codex") as find:
             self.assertEqual(sdk.codex_path(),"/opt/homebrew/bin/codex")
             find.assert_called_once_with("codex")
-

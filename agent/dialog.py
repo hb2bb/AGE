@@ -14,9 +14,9 @@ else:
 
 
 if __package__:
-    from . import creative
+    from . import creative,workspace,qa
 else:
-    import creative
+    import creative,workspace,qa
 
 
 class RequestError(subprocess.SubprocessError):
@@ -55,6 +55,10 @@ target 是次数。仅 garden 支持 skill 和 hero，arena 支持 weapon。base
             policy+="\n"+age.content.EDIT_PROMPT
         if payload.get("complete"):
             policy+="\n"+creative.BUILD
+            if payload.get("phase")=="simulation":
+                policy+="\n本轮为完整可运行项目的第一阶段，只提交 title controls palette config simulation replay 和可选的 simulation 模块，预留事件与绘图状态。view 和 art 由下一阶段制作。"
+            elif payload.get("phase")=="presentation":
+                policy+="\n本轮为第二阶段，按玩法状态和事件完成 view 和 art 的全部资源、界面、动画和声音。保留已有模拟与测试。"
     elif discuss:
         policy=creative.PROMPT
     with tempfile.TemporaryDirectory() as folder:
@@ -81,7 +85,19 @@ target 是次数。仅 garden 支持 skill 和 hero，arena 支持 weapon。base
 
 
 def dispatch(req,progress=None):
-    if req["op"] in ("discuss","generate"):
+    if req["op"]=="share":
+        return age.publish.share(age,req["game"])
+    if req["op"]=="export-media":
+        name=req["game"]
+        age.directory(name)
+        result=age.content.export(age,name,age.publish.assets_dir(name))
+        return dict(reply=f"已导出 {len(result['files'])} 个 PNG / WAV 文件。\n"+result["directory"],directory=result["directory"])
+    if req["op"]=="playtest":
+        pkg=age.read(workspace.record(age,"drafts",req["draft"]))["pkg"] if req.get("draft") else age.load(req["game"])
+        return qa.run(age,pkg)
+    if req["op"] in ("shelf","resume","memory","import"):
+        return workspace.dispatch(age,req)
+    if req["op"] in ("discuss","generate","rewind"):
         return creative.dispatch(age,req,ask,progress)
     if req["op"] in ("author","commit"):
         return age.content.author(age,req,ask,progress)

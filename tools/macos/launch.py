@@ -37,6 +37,16 @@ def prepare(kit,home,revision):
         if sample.is_dir():
             install_folder(sample,games/sample.name)
     (root/"build").mkdir(exist_ok=True)
+    # Old kits kept validated drafts under their revision-specific build directory.
+    private=home/".age-studio"
+    marker=private/"legacy-drafts-imported"
+    if not marker.exists():
+        drafts=private/"drafts"
+        drafts.mkdir(parents=True,exist_ok=True)
+        for path in (home/"versions").glob("*/build/agent-drafts/*.json"):
+            if not path.is_symlink() and path.is_file() and path.stat().st_size<=512000 and not (drafts/path.name).exists():
+                shutil.copy2(path,drafts/path.name)
+        marker.touch()
     return root,games
 
 

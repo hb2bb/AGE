@@ -145,7 +145,7 @@ def runtime(game):
             from . import content
         else:
             import content
-        return {**game,"media":content.compile_media(game)}
+        return {**content.expanded(game),"media":content.compile_media(game)}
     if "script" not in game:
         return game
     out=game.copy()

@@ -1,5 +1,6 @@
 """Source layout adapters. The runtime always receives one canonical package."""
 import json
+import os
 import tempfile
 import time
 from pathlib import Path
@@ -21,6 +22,18 @@ def check_design(data):
     error = next(Draft202012Validator(DESIGN).iter_errors(data),None)
     if error:
         raise ValueError(f"design {error.json_path}: {error.message[:180]}")
+
+
+def rename_directory(source, dest):
+    """Windows can briefly lock freshly written or scanned directories."""
+    for delay in (.04,.08,.16,.32,.64,None):
+        try:
+            source.rename(dest)
+            return
+        except PermissionError:
+            if os.name!="nt" or delay is None or dest.exists():
+                raise
+            time.sleep(delay)
 
 
 def layout(folder):
@@ -84,7 +97,7 @@ def write_new(folder,game,replay,design,write):
             (stage/"gameplay.gd").write_bytes(game["script"].encode())
         write(stage/"tests/replay.json",replay)
         write(stage/"design.json",design)
-        stage.rename(folder)
+        rename_directory(stage,folder)
 
 
 def save(folder,game,history):
@@ -93,12 +106,14 @@ def save(folder,game,history):
     sections=partition(plain) if modular else {"game.json":plain}
     if game["template"]=="agent":
         if __package__:
-            from .content import CODES
+            from .content import split
         else:
-            from content import CODES
+            from content import split
         modular=True
-        for key,filename in CODES.items():
-            sections[filename]=plain.pop(key)
+        plain,files=split(game)
+        sections={"game.json":plain,**files}
+        if {p.relative_to(folder).as_posix() for p in folder.glob("*/*.js")}!={f for f in files if "/" in f}:
+            raise ValueError("请用 Agent 草稿添加或删除模块")
     code="gameplay.gd"
     if (folder/code).exists() and "script" not in game:
         raise ValueError("请明确移除 gameplay.gd，不能通过配置补丁删除代码")
@@ -124,6 +139,7 @@ def save(folder,game,history):
                 (backup/"added.json").write_text(json.dumps([code]),encoding="utf-8")
             originals[filename]=data
             text=value if filename.endswith((".gd",".js")) else json.dumps(value,ensure_ascii=False,indent=2)
+            (stage/filename).parent.mkdir(exist_ok=True)
             (stage/filename).write_bytes(text.encode())
         done=[]
         try:

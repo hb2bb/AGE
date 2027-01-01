@@ -25,6 +25,9 @@ var draft = ""
 var creation_mode = 1
 var editing = false
 var brief={}
+var qa={}
+var queued=""
+var concept=""
 var rounds=0
 var previous_turns=[]
 var previous_history=[]
@@ -50,18 +53,27 @@ func board_action():
 	if ticket or not planning():
 		return
 	if previous_turns.is_empty():
+		if rounds>0:
+			status="只能撤回本次保留的轮次。"
+			queue_redraw()
+			return
 		send("generate")
 		return
 	var prior=previous_turns.pop_back()
 	brief=prior.brief
 	history=prior.history
-	rounds=previous_turns.size()
+	rounds=maxi(0,rounds-1)
+	log_view.clear()
+	for line in history:
+		entry(line.role,line.text,false)
 	if composer.text.is_empty():
 		composer.text=prior.question
 	entry("本地提示","已撤回上一轮，左侧方案同步恢复。",false)
 	status=""
 	refresh_board()
 	composer.grab_focus()
+	if concept:
+		request_backend("rewind",{"brief":brief,"history":history,"rounds":rounds,"turns":previous_turns.slice(-4),"concept":concept})
 
 func generation_command(message):
 	var pattern=RegEx.new()
@@ -79,6 +91,7 @@ func begin_design(edit=false):
 	studio.set_mode(0)
 	creating=true
 	creation_mode=1
+	concept=""
 	editing=edit
 	previous_turns.clear()
 	brief={}
@@ -125,6 +138,7 @@ func finish_design(saved):
 	queue_redraw()
 
 func preview_design(data):
+	qa={}
 	if not draft:
 		studio.catalog.games.append(data.pkg)
 		studio.chooser.add_item(data.pkg.game.title)
@@ -167,6 +181,7 @@ func _ready():
 	add_child(composer)
 
 func reset():
+	qa={}
 	hints=true
 	history.clear()
 	pending.clear()
@@ -212,6 +227,8 @@ func show_chat(value):
 
 func send(kind):
 	if ticket:
+		if op=="rewind":
+			queued=kind
 		return
 	var question = composer.text.strip_edges()
 	if kind=="ask" and pending:
@@ -271,6 +288,8 @@ func send(kind):
 			state["entities"]=state.entities.slice(0,20)
 			state["selected"]=studio.chosen
 			request["frame"]=state
+			if qa and creation_mode==1:
+				request["qa"]=qa
 		submitted=question
 		entry("我",question if question else "根据当前方案生成游戏")
 		composer.text=""
@@ -282,6 +301,14 @@ func send(kind):
 	if creating and kind=="publish" and creation_mode==1:
 		kind="commit"
 		request["op"]=kind
+	if planning():
+		request.merge({"remember":true,"concept":concept,"staged":kind=="generate","turns":previous_turns.slice(-4),"rounds":rounds})
+	request_backend(kind,request)
+
+func request_backend(kind,request):
+	if ticket:
+		return
+	request["op"]=kind
 	composer.release_focus()
 	var folder = ProjectSettings.globalize_path("res://build/dialogs")
 	DirAccess.make_dir_recursive_absolute(folder)
@@ -296,7 +323,7 @@ func send(kind):
 	file.close()
 	var runtime=preload("res://engine/runtime_path.gd").python()
 	op=kind
-	status={"discuss":"正在整理你的想法…","generate":"正在制作游戏、绘制美术、生成音效并测试…","author":"Agent 正在编写玩法、美术、动画与声音并测试…","commit":"正在复测并保存项目…","design":"正在设计关卡并自动试玩…" if creation_mode!=1 else "等待 Codex 设计并验证关卡…","publish":"正在复测并创建项目…","ask":"等待 Codex 回复…","save":"正在复测并保存…","palette":"正在生成对比截图…","analyze":"正在进行四组回放…"}[kind]
+	status={"discuss":"正在整理你的想法…","generate":"正在制作游戏、绘制美术、生成音效并测试…","author":"Agent 正在编写玩法、美术、动画与声音并测试…","commit":"正在复测并保存项目…","design":"正在设计关卡并自动试玩…" if creation_mode!=1 else "等待 Codex 设计并验证关卡…","publish":"正在复测并创建项目…","ask":"等待 Codex 回复…","save":"正在复测并保存…","palette":"正在生成对比截图…","analyze":"正在进行四组回放…","playtest":"正在模拟多种操作并检查画面…","share":"正在验证并导出分享包…","export-media":"正在导出精灵和音效…"}.get(kind,"正在读取项目…")
 	if planning():
 		studio.board.set_waiting(true,kind=="generate")
 	last_elapsed=-1
@@ -327,7 +354,7 @@ func _process(_delta):
 			last_elapsed=elapsed
 			var stage_file="res://build/dialogs/"+ticket+".stage"
 			var stage=FileAccess.get_file_as_string(stage_file) if FileAccess.file_exists(stage_file) else ""
-			var label={"generate":"Codex 正在生成修改","repair":"Codex 正在修复验证问题","validate":"正在验证资源、绘图与回放"}.get(stage,"正在处理请求")
+			var label={"simulation":"正在编写玩法与测试","presentation":"正在制作美术、动画与音效","generate":"Codex 正在生成修改","repair":"Codex 正在修复验证问题","validate":"正在验证资源、绘图与回放"}.get(stage,"正在处理请求")
 			status="%s    ·    %02d:%02d"%[label,int(elapsed/60),elapsed%60]
 			queue_redraw()
 		if elapsed>=2 and not OS.is_process_running(proc) and not FileAccess.file_exists(path):
@@ -342,6 +369,9 @@ func _process(_delta):
 	status=""
 	studio.board.set_waiting(false,false)
 	if not data or data.has("error"):
+		queued=""
+		if studio.library.visible:
+			studio.library.close()
 		if editing and not draft:
 			editing=false
 			creating=false
@@ -351,10 +381,62 @@ func _process(_delta):
 		entry("本地提示",str(data.get("error","无效返回")) if data else "没有收到有效回复。",false)
 		queue_redraw()
 		return
+	if op=="rewind":
+		var next=queued
+		queued=""
+		if next:
+			send(next)
+		queue_redraw()
+		return
+	if op=="shelf":
+		studio.library.receive(data)
+		queue_redraw()
+		return
+	if op in ["resume","import"]:
+		studio.library.close()
+		var edit=data.get("edit",false)
+		if edit:
+			var found=false
+			for i in studio.catalog.games.size():
+				if studio.catalog.games[i].game.id==data.pkg.game.id:
+					studio.switch_game(i)
+					found=true
+					break
+			if not found:
+				entry("本地提示","请重启工作台刷新项目列表。",false)
+				return
+		begin_design(edit)
+		var mem=data.get("memory",data)
+		log_view.clear()
+		history.clear()
+		hints=false
+		for item in mem.get("history",[]):
+			entry(item.role,item.text)
+		brief=mem.get("brief",{})
+		if data.has("concept"):
+			concept=data.concept
+			previous_turns=mem.get("turns",[])
+			rounds=int(mem.get("rounds",maxi(1,int(history.size()/2))))
+			refresh_board()
+		else:
+			composer.release_focus()
+			preview_design(data)
+			entry("本地工具",data.reply,false)
+		queue_redraw()
+		return
+	if op in ["memory","playtest","share","export-media"]:
+		entry("本地工具",data.reply,false)
+		if data.has("report"):
+			qa=data.report
+		if data.has("directory"):
+			OS.shell_open(data.directory)
+		queue_redraw()
+		return
 	if creating:
 		entry("创意 AI" if op=="discuss" else "AGE 助手",data.reply,true)
 		if op=="discuss":
 			previous_turns.append({"brief":brief,"history":previous_history,"question":submitted})
+			concept=data.get("concept","")
 			brief=data.brief
 			rounds+=1
 			composer.placeholder_text="继续聊玩法、操作、美术和声音…"
@@ -456,9 +538,11 @@ func _draw():
 	pill(429,778,125,40,"发送  ↑" if not ticket else "处理中",not ticket)
 	var footer="发送会提交当前配置、状态和最近对话"
 	if creating:
-		footer="发送需求、项目源码和近期对话给 Codex" if creation_mode==1 else "只在本机处理，保存前不会创建游戏项目"
+		footer="发送需求、源码、记忆和近期对话给 Codex" if creation_mode==1 else "只在本机处理，保存前不会创建游戏项目"
 	if studio.pkg.game.template=="agent" and (not creating or creation_mode==2):
-		footer="发送需求、项目源码和近期对话给 Codex"
+		footer="发送需求、源码、记忆和近期对话给 Codex"
+	if qa:
+		footer="发送需求、源码、记忆、近期对话和试玩报告给 Codex"
 	if planning():
 		footer="发送创意、方案和近期对话给 Codex"
 	line_text(30,868,footer+("  ·  ⌘ + Return" if OS.get_name()=="macOS" else "  ·  Ctrl + Enter"),14,MUTED)
@@ -484,6 +568,9 @@ func handle(e):
 		return chat
 	if not planning() and Rect2(405,17,165,38).has_point(p):
 		show_chat(not chat)
+		return true
+	if chat and ticket and op=="rewind" and Rect2(429,778,125,40).has_point(p):
+		send("ask")
 		return true
 	if chat and not ticket:
 		if creating and Rect2(230,17,148,38).has_point(p):

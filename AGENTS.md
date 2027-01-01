@@ -1,8 +1,8 @@
-# AGE 0.12 开发入口
+# AGE 1.0 开发入口
 
 工作台新建默认先讨论，讨论只更新解释性文字字段，禁止运行游戏代码。明确生成后才进入开发。
 
-优先按 [Agent 自由开发协议](docs/agent.md) 创建游戏。游戏作者只能写自己项目的 game.json、simulation.js、view.js、assets.js 和 tests/replay.json。自定义玩法、状态、关卡、原创美术、动画和音效都属于游戏。无需增加模板或修改宿主。模拟是唯一权威，表现只能读快照，素材独立生成，预览与保存分开。禁止额外脚本、宿主路径和外部调用。更新玩法时按设计推导回放预期。提交前运行 check、lint、validate、test --visible 和 capture 确认关键帧。
+优先按 [Agent 自由开发协议](docs/agent.md) 创建游戏。游戏作者只能写自己项目的 game.json、simulation.js、view.js、assets.js 和 tests/replay.json，或在 simulation、view、art、test 子目录编写符合协议的 JS 模块。自定义玩法、状态、关卡、原创美术、动画和音效都属于游戏。无需增加模板或修改宿主。模拟是唯一权威，表现只能读快照，素材独立生成，预览与保存分开。禁止协议外脚本、宿主路径和外部调用。更新玩法时按设计推导回放预期。提交前运行 check、lint、validate、test --visible 和 capture 确认关键帧。
 
 引擎开发先读 docs/architecture.md、docs/gameplay.md 和 docs/systems.md。同步更新检查与测试，包括 tests/test_agent_project.py、tests/test_gameplay.py、tests/test_systems.py、tests/studio.gd 和 tests/designer.gd。
 
