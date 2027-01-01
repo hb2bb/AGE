@@ -70,6 +70,8 @@ def main(argv):
     sys.path.insert(0,str(root))
     os.chdir(root)
     from agent import age,sdk
+    if argv[:1]==["--web"]:
+        os.execv(sys.executable,[sys.executable,str(root/"agent/webstudio.py"),*argv[1:]])
     if argv[:1]==["--cli"]:
         os.execv(sys.executable,[sys.executable,str(root/"agent/age.py"),*argv[1:]])
     if argv[:1]==["--verify"]:

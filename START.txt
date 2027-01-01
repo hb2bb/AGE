@@ -1,7 +1,8 @@
-AGE Studio 1.0.0   /   Windows x64 本地开发套件
+AGE Studio 1.1.0   /   Windows x64 本地开发套件
 
 1. 请先完整解压到可写目录，保留 .tools 隐藏目录。不要直接在压缩包中运行。
-2. 双击 Studio.cmd 打开创作工作台。左上角选择游戏，左侧回放或试玩，右侧对话和检查实体。
+2. 双击 Web.cmd 可在浏览器中讨论、开发和试玩 Agent 游戏。保留终端窗口，右侧「…」可以导出离线网页。
+   双击 Studio.cmd 打开创作工作台。左上角选择游戏，左侧回放或试玩，右侧对话和检查实体。
 3. 双击 Arcade.cmd 打开游戏大厅。双击 Verify.cmd 检查十五个示例。
 4. 首次启动会自动导入素材。内含 Python 3.12.10、Godot 4.8 和 Python 依赖，本地功能无需联网。
 5. AI 对话使用你另外安装并登录的 Codex CLI，需要网络。可用 AGE_CODEX 指定 codex.exe。

@@ -1,10 +1,14 @@
-# AGE · Agent Game Engine 1.0.0
+# AGE · Agent Game Engine 1.1.0
 
 [macOS 版安装与使用](docs/macos.md) · Apple 芯片与 Intel 分包提供。
 
 Windows x64 本地游戏工作台，基于 Godot 4.8、QuickJS 和 Python 3.12。解压便携包，双击 Studio.cmd。源码版先执行 .\setup.ps1。
 
-## 1.0 桌面版
+## 浏览器工作台
+
+双击 Windows 的 Web.cmd 或 Mac 的 Web.command。使用浏览器讨论创意、制作、修改和试玩 Agent 作品。右侧「…」可以导出离线 HTML 游戏。[网页使用说明](docs/web.md)
+
+## 桌面版
 
 左侧「我的游戏」可打开作品、恢复创意与草稿、预览历史版本、导入 Agent 项目。编辑时可用「试玩评估」比较四种输入节奏及项目自定义的测试玩家。「分享游戏」同时生成可编辑 .age 和当前系统的独立玩家 ZIP。详见[使用与升级](docs/studio.md)。
 

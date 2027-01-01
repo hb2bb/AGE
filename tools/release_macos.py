@@ -17,7 +17,7 @@ from macos.icon import icns
 ROOT=release.ROOT
 SOURCE=ROOT/"tools/macos"
 CACHE=release.CACHE/"mac"
-VERSION="1.0.0"
+VERSION="1.1.0"
 MACS={"arm64":("aarch64","13.0",0x0100000C),"x86_64":("x86_64","11.0",0x01000007)}
 MANIFEST=json.loads((SOURCE/"manifest.json").read_bytes())
 BASE="AGE Studio/AGE Studio.app/Contents/"
@@ -46,7 +46,7 @@ def compile_launcher(arch):
 def project_files():
     for f in ("project.godot","AGENTS.md","README.md","requirements.txt","games/.gdignore"):
         yield ROOT/f
-    for top in ("agent","engine","framework","docs"):
+    for top in ("agent","engine","framework","docs","web/static"):
         for p in sorted((ROOT/top).rglob("*")):
             if p.is_file() and not p.is_symlink() and "__pycache__" not in p.parts and p.suffix not in (".pyc",".tmp") and p.name!=".DS_Store":
                 yield p
@@ -152,7 +152,7 @@ def build(arch,icon,kit,revision):
             put(z,RES+"licenses/godot/"+name,p.read_bytes())
         for path in dependencies(arch):
             add_dependency(z,path)
-        for name,flag in (("Verify","--verify"),("Arcade","--arcade")):
+        for name,flag in (("Verify","--verify"),("Arcade","--arcade"),("Web","--web")):
             script='''#!/bin/sh
 set -eu
 cd "$(dirname "$0")"

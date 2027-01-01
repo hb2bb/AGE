@@ -13,7 +13,7 @@ from agent import age
 OUT = ROOT/"release"
 CACHE = ROOT/".tools/dist"
 BASE = "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/"
-ARCHIVE = OUT/"AGE-Studio-1.0.0-win64.zip"
+ARCHIVE = OUT/"AGE-Studio-1.1.0-win64.zip"
 SAMPLES = "beat-boxing ember-patrol fox-garden moon-garden neon-watch nova-rush rain-guard star-drift moon-draw sky-forge spark-trail tide-watch star-candy iron-dawn sky-reef".split()
 
 
@@ -73,13 +73,13 @@ def build():
         def add(path):
             if path.is_file() and not path.is_symlink() and "__pycache__" not in path.parts and path.suffix not in (".tmp",".pyc"):
                 out.write(path,"AGE/"+path.relative_to(ROOT).as_posix())
-        for name in ("age.cmd","Arcade.cmd","Studio.cmd","Verify.cmd","Play.cmd","EmberPatrol.cmd",
+        for name in ("age.cmd","Web.cmd","Arcade.cmd","Studio.cmd","Verify.cmd","Play.cmd","EmberPatrol.cmd",
                      "NeonWatch.cmd","README.md","AGENTS.md","project.godot","requirements.txt","START.txt",
                      "games/.gdignore",".tools/.gdignore"):
             if not (ROOT/name).is_file():
                 raise FileNotFoundError(name)
             add(ROOT/name)
-        for folder in ("agent","engine","framework","tests","docs",".tools/python"):
+        for folder in ("agent","engine","framework","tests","docs","web/static",".tools/python"):
             for path in sorted((ROOT/folder).rglob("*")):
                 if folder==".tools/python" and "bin" in path.parts:
                     continue

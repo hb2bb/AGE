@@ -45,7 +45,7 @@ var selection_box = ReferenceRect.new()
 
 func _ready():
 	get_window().content_scale_size = Vector2i(1440,900)
-	get_window().title = "AGE Studio  •  1.0.0"
+	get_window().title = "AGE Studio  •  1.1.0"
 	font.font_names = preload("res://engine/runtime_path.gd").fonts()
 	stage.size = Vector2i(540,960)
 	stage.disable_3d = true

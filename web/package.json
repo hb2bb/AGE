@@ -1,0 +1,1 @@
+{"name":"age-web","private":true,"scripts":{"build":"esbuild vm.js --bundle --format=iife --define:import.meta.url=self.location.href --platform=browser --minify --outfile=static/vm.js"},"dependencies":{"@jitl/quickjs-singlefile-browser-release-sync":"0.31.0","esbuild":"0.25.5","playwright-core":"1.52.0","quickjs-emscripten-core":"0.31.0"}}

@@ -1,4 +1,4 @@
-# AGE Studio 1.0.0 · macOS 测试版
+# AGE Studio 1.1.0 · macOS 测试版
 
 ## 安装
 
@@ -9,6 +9,8 @@
 此测试版未使用 Apple Developer ID 签名、未公证。macOS 可能阻止打开。请核实下载来源和校验值，遵循 Apple 的说明 [在 Mac 上安全地打开 App](https://support.apple.com/zh-cn/102445)。不要关闭系统安全保护。若系统报告软件有害或文件损坏，请停止使用。
 
 ## 创作与试玩
+
+- Web.command 启动本地浏览器工作台，支持讨论、生成、试玩及导出独立 HTML 游戏。使用时保持终端窗口打开。详见 docs/web.md。
 
 - 「新建游戏 → 创意 AI」进入多轮讨论。按 ⌘ + Return 或点击发送。点「生成游戏」开始制作，试玩后确认保存。可用 Ctrl + Return。
 - AI 对话需要另行安装并登录 Codex CLI。工作台会搜索 PATH、Homebrew、用户本地命令目录及已安装的 Codex.app。可在终端使用 AGE_CODEX 指定可执行文件路径。讨论会提交创意、方案和近期对话，编辑时还会提交项目源码、状态、项目记忆与测试数据。不要提交敏感信息。

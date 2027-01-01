@@ -1,0 +1,65 @@
+// Run against a disposable local fixture, never against a user's active workspace.
+const {chromium}=require('playwright-core');
+const {strict:assert}=require('assert');
+(async()=>{
+  const browser=await chromium.launch({headless:true,executablePath:process.env.AGE_BROWSER||undefined});
+  try{
+    const page=await browser.newPage({viewport:{width:1440,height:900}});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.setDefaultTimeout(20000);
+    const origin=process.argv[2];
+    assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/);
+    await page.goto(origin);
+    const idle=()=>page.locator('#send:enabled').waitFor();
+    const go=async button=>{await page.click(button);await idle()};
+    const msg=async text=>{
+      await page.fill('#message',text);
+      await go('#send');
+    };
+    await idle();
+    assert.equal(await page.locator('#name').textContent(),'星河糖坊');
+    await page.click('#new');
+    await msg('我想做一个回声游戏');
+    await msg('不限时间');
+    await page.click('#planTab');
+    assert.match(await page.innerText('#plan'),/不限时间/);
+    await page.reload();
+    await page.getByRole('button',{name:'生成游戏'}).waitFor();
+    await go('#apply');
+    await page.waitForSelector('#cover',{state:'hidden'});
+    assert.equal(await page.innerText('#name'),'回声环');
+    await page.click('canvas');
+    await page.waitForTimeout(180);
+    assert.equal(await page.evaluate(()=>player.summary.pulse),3);
+    await msg('改名');
+    assert.equal(await page.innerText('#name'),'声波港');
+    await page.reload();
+    await page.locator('#draftMark').waitFor();
+    assert.equal(await page.innerText('#name'),'声波港');
+    await go('#save');
+    await page.locator('#draftMark').waitFor({state:'hidden'});
+    await page.click('#library');
+    await page.locator('#list button').filter({hasText:'声波港'}).click();
+    await idle();
+    await page.click('#more');
+    await go('#test');
+    assert.match(await page.innerText('#log'),/本地试玩/);
+    await page.click('#more');
+    const download=page.waitForEvent("download");
+    await page.click('#export');
+    const file=await download;
+    const standalone=await browser.newPage();
+    await standalone.context().setOffline(true);
+    const dest=require("path").resolve("build/test-offline.html");
+    await file.saveAs(dest);
+    await standalone.goto(require('url').pathToFileURL(dest).href);
+    await standalone.waitForTimeout(650);
+    assert.equal(await standalone.evaluate(()=>p.ready),true);
+    await standalone.click('canvas');
+    await standalone.waitForTimeout(200);
+    assert.equal(await standalone.evaluate(()=>p.summary.pulse),3);
+    assert.deepEqual(errors,[]);
+    console.log('PASS browser discussion, generation, draft restore, edit, save, review, offline HTML');
+  } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

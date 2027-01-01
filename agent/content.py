@@ -24,7 +24,7 @@ patch 为 JSON 字符串，第一次开发给完整对象，之后只返回变�
 simulation 必须定义 function init(config) 返回 JSON 状态对象 s，function update(s,dt) 固定每秒60次 dt秒，function input(s,e) 处理 down:a/up:a/down:space 等小写键名 e.type,e.key 或 press:x:y/drag:x:y/release:x:y 事件 e.type,e.x,e.y,e.ms。状态全部放在 s 内，s.result 非空字符串时结束。可用 s.entities 数组，每项含 id,x,y 等。emit("自定义英文事件名",{pitch:1}) 播放同名音效。输入后立即更新状态，第一下输入启动游戏。
 view 定义 function draw(s,ms,config)，在 540×960 竖屏上用快照绘制场景角色、动画、UI、操作说明和结算。少于 2500 指令。rect(x,y,w,h,color,radius=0),circle(x,y,r,color),line(x1,y1,x2,y2,color,width=2),poly([x1,y1,x2,y2,x3,y3,...],color),text(文本,x中心,y基线,字号,color),sprite(名称,x中心,y中心,宽,弧度=0,水平翻转=false,透明度=1,帧编号=-1自动)。颜色#RRGGBB或#RRGGBBAA。
 art 定义 function assets(config) 返回 {sprites:{名称:{colors:["#RRGGBB",...],frameMs:120,frames:[[每行一个字符串],...] }},sounds:{名称:pcm(120,(t,u,i)=>Math.sin(t*800)*(1-u))}}。名称及事件匹配 [a-z][a-z0-9_]{0,22}。自制逐帧像素画，点透明，0123456789abcdef 为调色板下标，矩形同尺寸，最多96×96，1到32帧，frameMs 25..5000。可以程序绘制，结合 view 矢量。为动作设计原创非音乐音效，pcm(10到2000毫秒,采样函数)，t 秒，u 进度，i 下标，返回-1到1，24kHz。亦可用 {wave:"thump",start:300,end:70,ms:180,gain:85}，wave 可选 sine,noise,triangle,chime,thump，频率30..8000，35..1500毫秒，gain 1..95。素材总量395KB。
-可以追加 modules 对象，按需拆分独立职责，例如 {"simulation":{"collision":"function hit(){}"},"view":{"hud":"function hud(){}"}}，每层最多24个模块，名称小写字母开头仅含小写字母数字下划线，按名字排序拼接在对应入口前。不要使用 import。memory 是项目的创意和历史需求，最新要求优先。
+可以追加 modules 对象，按需拆分独立职责，例如 {"simulation":{"collision":"function hit(){}"},"view":{"hud":"function hud(){}"}}，每层最多24个模块，名称小写字母开头仅含小写字母数字下划线，按名字排序拼接在对应入口前。不要使用 import。memory 是项目的创意和历史需求，最新要求优先。若提供 brief，按本轮讨论方案完成修改。
 可选 modules.test 只在独立试玩环境中运行，建议在模块 pilot 中实现 function play(s,ms,config)，每250毫秒读取当前状态，返回一个合法操作字符串（如 "press:270:480"）或空字符串。依据实时状态做决策，不得针对时间表硬编码结果。测试代码不进入正式游戏。
 可用 AGE.hit(a,b) 判断中心坐标 x,y,w,h 矩形相交、AGE.ease(t) 平滑插值、AGE.beat(ms,bpm) 返回小数拍数。art 可用 AGE.sheet(w,h,colors,帧数,frameMs,(p,i)=>{p.box(x,y,w,h,颜色下标);p.disk(x,y,r,颜色下标);p.dot(x,y,颜色下标)}) 生成精灵，AGE.fx(ms,起始Hz,结束Hz,噪声占比0到1) 制作音效。
 """
@@ -249,6 +249,8 @@ def author(age,req,ask,progress=None):
     payload=dict(request=req["message"],history=req.get("history",[])[-8:],source=fields)
     if memory:
         payload.update(memory=memory)
+    if req.get("brief") and req["op"]=="author":
+        payload["brief"]=req["brief"]
     if req["op"]=="generate":
         payload.update(complete=True,brief=req["brief"])
     if pkg and req.get("qa"):

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14141b">
+<title>AGE Studio · 游戏创作</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/studio.css">
+<script defer src="/player.js"></script><script defer src="/app.js"></script><script defer src="/export.js"></script>
+</head>
+<body>
+<header class="mast">
+  <div class="brand"><img src="/logo.svg" width="35" height="35" alt=""><b>AGE</b> <span>Studio</span></div>
+  <div class="separator"></div>
+  <button id="switch" class="bare" title="切换项目"><i data-icon="pad"></i><span id="name">游戏工作台</span><i data-icon="down"></i></button>
+  <span id="draftMark" hidden>草稿</span>
+  <div class="spacer"></div>
+  <button class="bare" id="library"><i data-icon="folder"></i><span>我的游戏</span></button>
+  <button class="primary" id="new"><i data-icon="plus"></i>新建游戏</button>
+</header>
+<main>
+<section id="stage" class="stage" aria-label="游戏预览">
+  <div class="tools" id="tools">
+    <div class="segment">
+      <button id="play" class="active"><i data-icon="play"></i>试玩</button>
+      <button id="replay"><i data-icon="film"></i>回放</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="icon" id="pause" title="暂停"><i data-icon="pause"></i></button>
+    <button class="icon" id="reset" title="重新开始"><i data-icon="reset"></i></button>
+    <button class="icon" id="sound" title="关闭声音"><i data-icon="volume"></i></button>
+    <span class="divider"></span>
+    <button class="icon" id="fullscreen" title="全屏"><i data-icon="full"></i></button>
+  </div>
+  <div class="arena" id="arena">
+    <div class="screen">
+      <canvas width="540" height="960" tabindex="0" id="game" aria-label="游戏画面"></canvas>
+      <button id="cover" hidden></button>
+    </div>
+  </div>
+  <div class="help" id="help"><i data-icon="mouse"></i><span id="controls"></span></div>
+  <div id="blueprint" hidden></div>
+</section>
+<aside>
+  <nav>
+    <button id="chatTab" class="active"><i data-icon="spark"></i>AI 对话</button>
+    <button id="planTab"><i data-icon="file"></i>创意方案</button>
+    <div class="spacer"></div>
+    <button id="more" class="icon" title="项目工具"><i data-icon="dots"></i></button>
+    <div id="menu" hidden>
+      <button id="test"><i data-icon="gauge"></i>试玩评估</button>
+      <button id="export"><i data-icon="download"></i>导出网页游戏</button>
+      <button id="history"><i data-icon="history"></i>版本历史</button>
+    </div>
+  </nav>
+  <div id="log" aria-live="polite"></div>
+  <div id="plan" hidden></div>
+  <div class="compose">
+    <div class="working" id="working" hidden><span class="spinner"></span><span id="progress"></span></div>
+    <div id="actions" hidden>
+      <button id="apply" class="primary"><i data-icon="spark"></i><span>生成游戏</span></button>
+      <button id="save" class="primary"><i data-icon="save"></i>保存游戏</button>
+      <button id="discard" class="outline">退出草稿</button>
+    </div>
+    <div class="entry">
+      <textarea id="message" maxlength="1200" placeholder="聊聊你的游戏创意，或提出修改…" aria-label="给创意助手发送消息"></textarea>
+      <div class="sendline">
+        <button id="mode" title="切换对话模式"><i data-icon="chat"></i><span>讨论</span><i data-icon="down"></i></button>
+        <div id="modes" hidden>
+          <button id="talk"><i data-icon="chat"></i><span>讨论<small>一起完善方案，保留当前游戏</small></span></button>
+          <button id="make"><i data-icon="code"></i><span>开发<small>生成可试玩的游戏草稿</small></span></button>
+        </div>
+        <div class="spacer"></div>
+        <button id="send" class="primary" title="发送消息" aria-label="发送消息"><i data-icon="up"></i></button>
+      </div>
+    </div>
+    <div class="foot"><span id="connection"><b></b>Codex CLI</span><span>Enter 发送 · Shift + Enter 换行</span></div>
+  </div>
+</aside>
+</main>
+<dialog id="shelf">
+  <div class="title"><h2>我的游戏</h2><button class="icon" id="close" title="关闭"><i data-icon="x"></i></button></div>
+  <div id="groups"></div>
+  <div id="list"></div>
+</dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>

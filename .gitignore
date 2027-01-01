@@ -9,3 +9,4 @@ release/
 
 .age-studio/
 exports/
+web/node_modules/
