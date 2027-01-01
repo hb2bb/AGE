@@ -30,7 +30,8 @@ var settings_open=false
 var usage_note=""
 
 func ai_name():
-	return "DeepSeek" if studio.catalog.get("ai",{}).get("provider","codex")=="deepseek" else "Codex CLI"
+	var service = studio.catalog.get("ai",{}).get("provider","codex")
+	return {"deepseek":"DeepSeek","codex_api":"Codex API"}.get(service,"Codex CLI")
 
 func refresh_ai():
 	if settings_open and not ticket:

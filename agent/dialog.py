@@ -65,18 +65,43 @@ target 是次数。仅 garden 支持 skill 和 hero，arena 支持 weapon。base
     return reply,patch
 
 
-def codex_answer(policy,payload,limit,author):
+def codex_connection(config,key):
+    cfg=provider.validate(config)
+    secret=provider.credential(provider.load(),key,service="codex_api")
+    reply,patch=codex_answer('Return only {"reply":"OK","patch":"{}"}.',{},60,False,cfg=cfg,secret=secret)
+    if reply.strip()!="OK" or patch!={}:
+        raise RequestError("Codex 未返回预期的连接测试结果。")
+    return dict(connected=True,model=cfg["codexModel"] or "Codex")
+
+
+def codex_answer(policy,payload,limit,author,*,cfg=None,secret=None):
+    cfg=cfg or provider.selected()
+    use_key=cfg["provider"]=="codex_api"
     exe=sdk.codex_path()
     if not exe:
-        raise RequestError("未找到 Codex CLI。请在 AI 设置中选择 DeepSeek 或安装并登录 Codex。")
+        raise RequestError("未找到 Codex CLI。两种 Codex 模式都需要安装 CLI，也可用 AGE_CODEX 指定程序路径。")
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder)/"answer.json"
         cmd = [exe,"exec","--sandbox","read-only","--skip-git-repo-check","--ephemeral",
                "--ignore-user-config","--web-search","disabled","--no-subagents","--no-read-memories",
                "--output-schema",str(age.ROOT/"agent/chat_schema.json"),"-o",str(path),"-"]
+        env=provider.cli_env()
+        if not use_key:
+            provider.check_reserve(exe,cfg["reserve"])
+        if use_key:
+            secret=secret or provider.credential(cfg,service="codex_api")
+            # Isolate each keyed invocation from saved CLI login and endpoint overrides.
+            env.pop("OPENAI_BASE_URL",None)
+            home=Path(folder)/"codex"
+            home.mkdir()
+            env.update(CODEX_HOME=str(home),CODEX_API_KEY=secret)
+            options=["--disable","shell_tool"]
+            if cfg["codexModel"]:
+                options.extend(["--model",cfg["codexModel"]])
+            cmd[-1:-1]=options
         data = (policy+"\n"+json.dumps(payload,ensure_ascii=False)).encode()
         try:
-            proc = subprocess.run(cmd,input=data,cwd=folder,capture_output=True,timeout=limit,
+            proc = subprocess.run(cmd,input=data,cwd=folder,env=env,capture_output=True,timeout=limit,
                                   creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
         except subprocess.TimeoutExpired:
             stage="修复" if payload.get("repair") else ("生成" if author else "对话")
@@ -84,9 +109,19 @@ def codex_answer(policy,payload,limit,author):
         except OSError:
             raise RequestError("无法启动 Codex CLI。请检查安装和运行权限。") from None
         if proc.returncode or not path.is_file():
+            if use_key:
+                raise RequestError("Codex API 请求失败，请检查 OpenAI 密钥、API 额度、模型权限和 CLI 版本。")
             raise RequestError("Codex 请求失败，未改动项目。请检查网络、CLI 版本和登录状态后重试。")
-        answer = age.read(path)
-    patch = json.loads(answer["patch"]) if answer["patch"].strip() else {}
+        try:
+            answer=age.read(path)
+            if (not isinstance(answer,dict) or not isinstance(answer.get("reply"),str)
+                    or not isinstance(answer.get("patch"),str)):
+                raise ValueError()
+            patch=json.loads(answer["patch"]) if answer["patch"].strip() else {}
+            if secret and (secret in answer["reply"] or secret in json.dumps(patch)):
+                raise ValueError()
+        except (OSError,ValueError,RecursionError):
+            raise RequestError("Codex 未返回有效的创作结果。") from None
     return answer["reply"],patch
 
 

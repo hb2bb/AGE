@@ -290,21 +290,29 @@ $("message").onkeydown=e=>{
 let aiConfig;
 const presets={"deepseek-flash":"DeepSeek Flash","deepseek-v4-pro":"DeepSeek V4 Pro"};
 for(const id of ["chatModel","codeModel"])for(const [model,label] of Object.entries(presets))$(id).add(new Option(label,model));
+const aiNames={deepseek:"DeepSeek",codex_api:"Codex API",codex:"Codex CLI"};
 function connection(data){
   aiConfig=data.ai;
-  const ds=aiConfig.provider==="deepseek";
-  const ready=ds?aiConfig.saved||aiConfig.env:data.codex;
+  const service=aiConfig.provider;
+  const ready=service==="deepseek"?aiConfig.saved||aiConfig.env:
+    data.codex&&(service==="codex"||aiConfig.codexSaved||aiConfig.codexEnv);
   $("connection").classList.toggle("ready",!!ready);
-  $("connection").replaceChildren(el("b"),(ds?"DeepSeek":"Codex CLI")+(ready?"":" · 未配置")+" · AI 设置");
+  $("connection").replaceChildren(el("b"),aiNames[service]+(ready?"":" · 未配置")+" · AI 设置");
 }
 function aiFields(){
-  const ds=$("provider").value==="deepseek";
-  $("dsFields").hidden=$("testKey").hidden=!ds;
-  $("cliHint").hidden=ds;
-  $("forgetKey").hidden=!ds||!aiConfig.saved;
+  const service=$("provider").value;
+  const ds=service==="deepseek",saved=ds?aiConfig.saved:aiConfig.codexSaved;
+  const fromEnv=ds?aiConfig.env:aiConfig.codexEnv;
+  const envName=ds?"DEEPSEEK_API_KEY":"CODEX_API_KEY 或 OPENAI_API_KEY";
+  $("keyFields").hidden=service==="codex";
+  $("testKey").textContent=service==="codex"?"查询额度":"测试连接";
+  $("cliHint").hidden=service!=="codex";
+  $("dsFields").hidden=!ds;
+  $("codexFields").hidden=service!=="codex_api";
+  $("forgetKey").hidden=service==="codex"||!saved;
   $("secret").disabled=!aiConfig.canStore;
-  $("secret").placeholder=aiConfig.saved?"已加密保存，留空保留原密钥":aiConfig.env?"使用 DEEPSEEK_API_KEY":"填写 DeepSeek API Key";
-  $("keyHint").textContent=aiConfig.canStore?"密钥由 Windows 加密保存在本机，不写入项目或导出文件。":"请在启动 AGE 前设置环境变量 DEEPSEEK_API_KEY。";
+  $("secret").placeholder=saved?"已加密保存，留空保留原密钥":fromEnv?"已读取环境变量":ds?"填写 DeepSeek API Key":"填写 OpenAI API Key";
+  $("keyHint").textContent=aiConfig.canStore?"密钥由 Windows 加密保存在本机，不写入项目或导出文件。":"请在启动 AGE 前设置 "+envName+"。";
   $("aiResult").textContent="";
 }
 async function openAISettings(){
@@ -312,6 +320,8 @@ async function openAISettings(){
   try{
     connection(await api("aiStatus"));
     $("provider").value=aiConfig.provider;
+    $("reserve").value=aiConfig.reserve||0;
+    $("codexModel").value=aiConfig.codexModel||"";
     $("chatModel").value=aiConfig.chat;$("codeModel").value=aiConfig.code;
     aiFields();$("ai").showModal();
   }catch(e){toast(e.message)}
@@ -321,17 +331,27 @@ $("provider").onchange=()=>{$("secret").value="";aiFields()};
 $("aiClose").onclick=()=>$("ai").close();
 $("ai").onclose=()=>{$("secret").value="";if(location.hash==="#ai")window.history.replaceState(null,"",location.pathname)};
 async function configureAI(op){
-  const config={provider:$("provider").value,chat:$("chatModel").value,code:$("codeModel").value};
-  if(op==="aiForget"&&!confirm("移除本机保存的 DeepSeek 密钥并切回 Codex CLI？"))return;
+  const config={provider:$("provider").value,chat:$("chatModel").value,code:$("codeModel").value,
+    reserve:$("provider").value==="codex"?$("reserve").valueAsNumber:aiConfig.reserve,
+    codexModel:$("provider").value==="codex_api"?$("codexModel").value.trim():aiConfig.codexModel};
+  const keyName=config.provider==="deepseek"?"DeepSeek":"OpenAI";
+  const change=aiConfig.provider===config.provider?"并切回 Codex 本机登录":"";
+  if(op==="aiForget"&&!confirm("移除本机保存的 "+keyName+" 密钥"+change+"？"))return;
   const result=$("aiResult");
   result.classList.remove("warn");
-  result.textContent=op==="aiTest"?"正在测试连接…":"正在保存…";
+  result.textContent=op==="aiQuota"?"正在查询订阅额度…":op==="aiTest"?"正在测试连接…":"正在保存…";
   const controls=$("ai").querySelectorAll("button,select,input");
   controls.forEach(x=>x.disabled=true);
   $("ai").oncancel=e=>e.preventDefault();
   try{
-    const data=await api(op,{config,key:config.provider==="deepseek"&&op!=="aiForget"?$("secret").value.trim():""});
-    if(op==="aiTest")result.textContent=presets[data.model]+" 连接成功";
+    const data=await api(op,{config,key:config.provider!=="codex"&&op!=="aiForget"?$("secret").value.trim():""});
+    if(op==="aiQuota"){
+      result.textContent=data.windows.map(({minutes,remaining})=>{
+        const label=!minutes?"当前周期":minutes===10080?"每周":minutes%60===0?minutes/60+" 小时":minutes+" 分钟";
+        return label+"剩余 "+remaining+"%";
+      }).join(" · ");
+    }
+    else if(op==="aiTest")result.textContent=(presets[data.model]||data.model)+" 连接成功";
     else{connection(data);$("ai").close();toast(op==="aiForget"?"已移除本机密钥":"AI 设置已保存")}
   }catch(e){result.textContent=e.message;result.classList.add("warn")}
   finally{
@@ -339,7 +359,7 @@ async function configureAI(op){
     $("ai").oncancel=null;
   }
 }
-$("testKey").onclick=()=>configureAI("aiTest");
+$("testKey").onclick=()=>configureAI($("provider").value==="codex"?"aiQuota":"aiTest");
 $("saveAI").onclick=()=>configureAI("aiSave");
 $("forgetKey").onclick=()=>configureAI("aiForget");
 async function init(){

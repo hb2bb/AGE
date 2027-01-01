@@ -83,17 +83,25 @@
 <dialog id="ai" aria-labelledby="aiTitle">
   <div class="title"><h2 id="aiTitle">AI 设置</h2><button class="icon" id="aiClose" title="关闭"><i data-icon="x"></i></button></div>
   <p>网页和桌面共用本机设置。发送需求时，所选服务会收到本轮对话与相关项目资料。</p>
-  <label>AI 服务<select id="provider"><option value="deepseek">DeepSeek API</option><option value="codex">Codex CLI</option></select></label>
-  <div id="dsFields">
+  <label>AI 服务<select id="provider"><option value="deepseek">DeepSeek API</option><option value="codex_api">Codex API Key</option><option value="codex">Codex 本机登录</option></select></label>
+  <div id="keyFields">
     <label>API Key<input id="secret" type="password" autocomplete="off" spellcheck="false" maxlength="253" placeholder="填写 DeepSeek API Key"></label>
     <small id="keyHint"></small>
-    <div class="models">
+    <div id="codexFields" hidden>
+      <label>Codex 模型 ID（可选）<input id="codexModel" type="text" maxlength="96" autocomplete="off" spellcheck="false" placeholder="留空使用 CLI 默认模型"></label>
+      <small>需安装 Codex CLI。使用 OpenAI API 额度，和 ChatGPT 订阅分开计费。API 请求失败时不会切回订阅。</small>
+    </div>
+    <div class="models" id="dsFields">
       <label>创意讨论<select id="chatModel"></select></label>
       <label>开发与修复<select id="codeModel"></select></label>
     </div>
-    <small>测试连接会向讨论模型发送一条简短请求。API 按实际用量计费。</small>
+    <small>测试连接会发送一条简短请求，可能产生少量费用。</small>
   </div>
-  <p id="cliHint" hidden>使用本机 Codex CLI 的登录状态与额度。</p>
+  <div id="cliHint" hidden>
+    <p>沿用 Codex CLI 登录。使用 ChatGPT 登录时，可为其他工作保留订阅额度。</p>
+    <label>保留订阅额度（%）<input id="reserve" type="number" min="0" max="100" step="1" value="0"></label>
+    <small>填 0 关闭检查。开启后，每次调用前查询额度。任一周期剩余比例达到或低于保留值，或查询失败时，AGE 会暂停新请求。执行中的任务仍可能消耗额度。</small>
+  </div>
   <div id="aiResult" role="status"></div>
   <div class="aiButtons">
     <button id="forgetKey">移除密钥</button><div class="spacer"></div>

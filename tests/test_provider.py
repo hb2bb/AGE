@@ -1,4 +1,4 @@
-"""DeepSeek integration tests. No real API connection or user preferences."""
+"""AI settings and provider integration tests. No real API connection or user preferences."""
 import json
 import os
 from pathlib import Path
@@ -77,6 +77,91 @@ class ProviderTest(unittest.TestCase):
         self.assertIn("playtest",json.loads(req["messages"][1]["content"]))
         self.assertNotIn(self.fake,json.dumps(req))
         self.assertFalse((age.GAMES/"demo").exists())
+
+    def test_codex_key_is_only_sent_to_child(self):
+        secret="sk-proj-"+"test"*7
+        cfg=dict(provider.DEFAULTS,provider="codex_api",codexModel="codex-example",reserve=100)
+        def fake_cli(args,**kw):
+            self.assertNotIn(secret,str(args))
+            self.assertNotIn(secret,kw["input"].decode())
+            self.assertEqual(kw["env"]["CODEX_API_KEY"],secret)
+            for name in ("OPENAI_API_KEY","OPENAI_BASE_URL","DEEPSEEK_API_KEY"):
+                self.assertNotIn(name,kw["env"])
+            self.assertTrue(Path(kw["env"]["CODEX_HOME"]).is_dir())
+            self.assertEqual(args[args.index("--model")+1],"codex-example")
+            age.write(Path(args[args.index("-o")+1]),dict(reply="OK",patch="{}"))
+            return dialog.subprocess.CompletedProcess(args,0)
+        with patch.dict(os.environ,OPENAI_API_KEY=secret,CODEX_API_KEY="",OPENAI_BASE_URL="bad"), \
+                patch.object(dialog.sdk,"codex_path",return_value="codex"), \
+                patch.object(dialog.subprocess,"run",side_effect=fake_cli) as run, \
+                patch.object(provider,"codex_limits") as quota, webstudio.Studio(0) as server:
+            self.assertTrue(server.api(dict(op="aiTest",config=cfg,key=secret))["connected"])
+            self.assertFalse(self.path.exists())
+            status=server.api(dict(op="aiSave",config=cfg))
+            self.assertTrue(status["ai"]["codexEnv"])
+            self.assertNotIn(secret,json.dumps(status)+self.path.read_text())
+            self.assertEqual(dialog.ask({},author=True),("OK",{}))
+            self.assertEqual(run.call_count,2)
+            quota.assert_not_called()
+            self.request.assert_not_called()
+            os.environ["OPENAI_API_KEY"]=""
+            with self.assertRaisesRegex(provider.RequestError,"OpenAI"):
+                dialog.ask({})
+            self.assertEqual(run.call_count,2)
+            self.assertFalse(Path(run.call_args.kwargs["env"]["CODEX_HOME"]).exists())
+            with self.assertRaises(provider.RequestError):
+                provider.save(dict(cfg,codexModel=secret))
+
+    @unittest.skipUnless(sys.platform=="win32","DPAPI")
+    def test_separate_keys_migrate_and_remove(self):
+        provider.save(self.cfg,self.fake)
+        raw=json.loads(self.path.read_text())
+        for field in ("codexModel","reserve"):
+            raw.pop(field)
+        self.path.write_text(json.dumps(raw))
+        other=self.fake+"codex"
+        cfg=dict(provider.DEFAULTS,provider="codex_api")
+        public=provider.save(cfg,other)
+        self.assertTrue(public["saved"] and public["codexSaved"])
+        self.assertNotIn(self.fake,json.dumps(public)+self.path.read_text())
+        self.assertEqual(provider.credential(provider.load(),service="codex_api"),other)
+        self.assertEqual(provider.credential(provider.load()),self.fake)
+        self.assertEqual(provider.save(self.cfg,forget=True)["provider"],"codex_api")
+        self.assertNotIn("protected",provider.load())
+        self.assertTrue(provider.public()["codexSaved"])
+        self.assertEqual(provider.save(cfg,forget=True)["provider"],"codex")
+        self.assertFalse(provider.public()["codexSaved"])
+
+    def test_subscription_guard(self):
+        bucket=dict(primary=dict(usedPercent=60,windowDurationMins=300),
+                    secondary=dict(usedPercent=70,windowDurationMins=10080))
+        windows=provider.quota_windows(dict(rateLimitsByLimitId=dict(codex=bucket)))
+        self.assertEqual([w["remaining"] for w in windows],[40,30])
+        self.assertEqual(provider.quota_windows(dict(rateLimits=bucket)),windows)
+        with self.assertRaises(ValueError):
+            provider.quota_windows(dict(rateLimits=dict(primary=None)))
+        for value in (True,-1,101,"10",None):
+            with self.assertRaises(provider.RequestError):
+                provider.save(dict(provider.DEFAULTS,reserve=value))
+        provider.save(dict(provider.DEFAULTS,reserve=30))
+        with patch.object(dialog.sdk,"codex_path",return_value="codex"), \
+                patch.object(dialog.subprocess,"run") as run, \
+                patch.object(provider,"codex_limits",return_value=windows) as limits, webstudio.Studio(0) as server:
+            self.assertEqual(server.api(dict(op="aiQuota"))["windows"],windows)
+            provider.check_reserve("codex",29)
+            with self.assertRaisesRegex(provider.RequestError,"30%"):
+                dialog.ask({},author=True)
+            limits.side_effect=provider.RequestError("查询失败")
+            with self.assertRaisesRegex(provider.RequestError,"查询失败"):
+                dialog.ask({})
+            run.assert_not_called()
+            limits.reset_mock()
+            provider.check_reserve("codex",0)
+            limits.assert_not_called()
+            self.request.assert_not_called()
+        with patch.dict(os.environ,CODEX_API_KEY=self.fake,OPENAI_API_KEY=self.fake):
+            self.assertNotIn("CODEX_API_KEY",provider.cli_env())
+            self.assertNotIn("OPENAI_API_KEY",provider.cli_env())
 
     def test_normalize_colors_and_estimate(self):
         self.assertEqual(provider.expand_view_colors("x='#f0a'; y='#fffc'; z='#abcd11'"),

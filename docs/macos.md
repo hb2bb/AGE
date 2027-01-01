@@ -13,7 +13,7 @@
 - Web.command 启动本地浏览器工作台，支持讨论、生成、试玩及导出独立 HTML 游戏。使用时保持终端窗口打开。详见 docs/web.md。
 
 - 「新建游戏 → 创意 AI」进入多轮讨论。按 ⌘ + Return 或点击发送。点「生成游戏」开始制作，试玩后确认保存。可用 Ctrl + Return。
-- AI 对话可在已设置 DEEPSEEK_API_KEY 的终端启动工作台并选择 [DeepSeek](web.md#ai-设置)，或另行安装并登录 Codex CLI。工作台会搜索 PATH、Homebrew、用户本地命令目录及已安装的 Codex.app。可在终端使用 AGE_CODEX 指定可执行文件路径。讨论会提交创意、方案和近期对话，编辑时还会提交项目源码、状态、项目记忆与测试数据。不要提交敏感信息。
+- AI 对话可在已设置 DEEPSEEK_API_KEY 的终端启动工作台并选择 [DeepSeek](web.md#ai-设置)，或安装 Codex CLI 后使用本机登录或 Codex API Key（从设置了 CODEX_API_KEY 或 OPENAI_API_KEY 的终端启动）。工作台会搜索 PATH、Homebrew、用户本地命令目录及已安装的 Codex.app。可在终端使用 AGE_CODEX 指定可执行文件路径。讨论会提交创意、方案和近期对话，编辑时还会提交项目源码、状态、项目记忆与测试数据。不要提交敏感信息。
 - 没有 Codex 也可以试玩、使用离线示例或直接开发。Arcade.command 打开大厅，Verify.command 对当前的 15 款示例运行回放验证。两个入口会在解压目录和 /Applications 查找应用。
 - 项目目录在 ~/Library/Application Support/AGE Studio/games。Finder 按 ⇧⌘G，粘贴路径即可打开。更新应用不会覆盖同名游戏。备份请复制整个 games 目录。
 - 「我的游戏」可继续讨论、恢复草稿和历史版本。创意、草稿、记忆和版本在 ~/Library/Application Support/AGE Studio/.age-studio 下，首次启动会尝试复制旧版草稿。

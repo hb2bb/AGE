@@ -20,7 +20,7 @@ Windows x64 本地游戏工作台，基于 Godot 4.8、QuickJS 和 Python 3.12�
 
 选择「新建游戏 → 创意 AI」。在右侧描述想法，例如“用声波探路，黑暗中寻找出口”。在讨论中可以比较选项、修改决定或撤回上一轮。左侧显示最新方案。点「生成游戏」或发送“开始制作”，Agent 会根据方案编写代码、制作美术与音效并运行回放。通过测试后左侧直接进入试玩。右侧可以继续改，满意后点「保存游戏」。
 
-点击对话框下方的「AI 设置」，选择 DeepSeek API 或已登录的 Codex CLI。DeepSeek 模式直接连接官方接口，不依赖 Codex。[配置与用量](docs/web.md#ai-设置)。讨论时发送需求、方案和近期对话。修改现有项目时会附带当前项目源码、项目记忆和已运行的试玩摘要。
+点击对话框下方的「AI 设置」，选择 DeepSeek API、Codex API Key 或 Codex 本机登录。支持为 ChatGPT 登录设置订阅额度保留比例。DeepSeek 模式直接连接官方接口，不依赖 Codex。[配置与用量](docs/web.md#ai-设置)。讨论时发送需求、方案和近期对话。修改现有项目时会附带当前项目源码、项目记忆和已运行的试玩摘要。
 
 [开发协议与命令](docs/agent.md) · [潮灯守望](games/tide-watch) · [赤砂擂台](games/iron-dawn) · [云礁突围](games/sky-reef) · [星河糖坊](games/star-candy)
 

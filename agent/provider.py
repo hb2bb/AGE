@@ -1,4 +1,4 @@
-"""AGE model selection, local credentials and the direct DeepSeek JSON transport."""
+"""AGE model selection, per-service credentials and direct DeepSeek JSON transport."""
 import base64
 from contextvars import ContextVar
 import ctypes
@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 
@@ -20,7 +21,10 @@ class RequestError(subprocess.SubprocessError):
 FLASH="deepseek-flash"
 PRO="deepseek-v4-pro"
 MODELS=(FLASH,PRO)
-DEFAULTS=dict(provider="codex",chat=FLASH,code=PRO)
+DEFAULTS=dict(provider="codex",chat=FLASH,code=PRO,codexModel="",reserve=0)
+# Keep the original "protected" field compatible with existing DeepSeek profiles.
+SERVICES={"deepseek":("protected","DeepSeek",("DEEPSEEK_API_KEY",)),
+          "codex_api":("codexProtected","OpenAI",("CODEX_API_KEY","OPENAI_API_KEY"))}
 _current=ContextVar("age_ai_request",default=None)
 
 
@@ -36,7 +40,7 @@ class Blob(ctypes.Structure):
 
 def protect(data,*,decrypt=False):
     if sys.platform!="win32":
-        raise RequestError("当前系统请在启动 AGE 前设置 DEEPSEEK_API_KEY 环境变量。")
+        raise RequestError("当前系统请在启动 AGE 前设置对应服务的密钥环境变量。")
     buf=ctypes.create_string_buffer(data)
     src=Blob(len(data),ctypes.addressof(buf))
     out=Blob()
@@ -51,10 +55,16 @@ def protect(data,*,decrypt=False):
 
 
 def validate(config):
-    if not isinstance(config,dict) or config.get("provider") not in ("codex","deepseek") or any(
+    if not isinstance(config,dict) or config.get("provider") not in ("codex","codex_api","deepseek") or any(
             config.get(k) not in MODELS for k in ("chat","code")):
         raise RequestError("请选择支持的 AI 服务和模型。")
-    return {k:config[k] for k in DEFAULTS}
+    model=config.get("codexModel","")
+    if not isinstance(model,str) or model.lower().startswith("sk-") or (model and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}",model)):
+        raise RequestError("请填写有效的 Codex 模型 ID，或留空使用默认模型。")
+    reserve=config.get("reserve",0)
+    if type(reserve) is not int or not 0<=reserve<=100:
+        raise RequestError("保留额度应为 0 到 100 的整数。")
+    return dict(provider=config["provider"],chat=config["chat"],code=config["code"],codexModel=model,reserve=reserve)
 
 
 def load():
@@ -65,46 +75,58 @@ def load():
     except (ValueError,OSError):
         raise RequestError("读取 AGE 的 AI 设置失败。") from None
     result=validate(raw)
-    if raw.get("protected"):
-        result["protected"]=raw["protected"]
+    for field,_,_ in SERVICES.values():
+        if raw.get(field):
+            result[field]=raw[field]
     return result
 
 
 def public(config=None):
     cfg=config or load()
     return dict(validate(cfg),saved=bool(cfg.get("protected")),env=bool(os.getenv("DEEPSEEK_API_KEY")),
+                codexSaved=bool(cfg.get("codexProtected")),codexEnv=bool(os.getenv("CODEX_API_KEY") or os.getenv("OPENAI_API_KEY")),
                 canStore=sys.platform=="win32")
 
 
-def credential(cfg,key=""):
+def credential(cfg,key="",*,service="deepseek"):
+    field,name,variables=SERVICES[service]
     if not isinstance(key,str):
         raise RequestError("密钥格式不正确。")
     key=key.strip()
-    if not key and cfg.get("protected"):
+    if not key and cfg.get(field):
         try:
-            key=protect(base64.b64decode(cfg["protected"],validate=True),decrypt=True).decode("ascii")
+            key=protect(base64.b64decode(cfg[field],validate=True),decrypt=True).decode("ascii")
         except (ValueError,TypeError):
             raise RequestError("密钥无法读取，请重新填写。") from None
-    key=key or os.getenv("DEEPSEEK_API_KEY","").strip()
+    key=key or next((os.getenv(v,"").strip() for v in variables if os.getenv(v,"").strip()),"")
     if not re.fullmatch(r"sk-[a-zA-Z0-9_-]{12,250}",key):
-        raise RequestError("请在 AI 设置中填写有效的 DeepSeek API Key。")
+        raise RequestError(f"请在 AI 设置中填写有效的 {name} API Key。")
     return key
 
 
 def save(config,key="",*,forget=False):
     updated=validate(config)
     old=load()
-    if forget:
-        updated["provider"]="codex"
-    elif key:
-        if updated["provider"]!="deepseek":
-            raise RequestError("请先选择 DeepSeek。")
-        secret=credential({},key)
-        updated["protected"]=base64.b64encode(protect(secret.encode("ascii"))).decode("ascii")
-    elif old.get("protected"):
-        updated["protected"]=old["protected"]
-    if updated["provider"]=="deepseek":
-        credential(updated)
+    service=updated["provider"]
+    for preference in ("codexModel","reserve"):
+        if preference not in config:
+            updated[preference]=old[preference]
+    for field,_,_ in SERVICES.values():
+        if old.get(field):
+            updated[field]=old[field]
+    if service in SERVICES:
+        field=SERVICES[service][0]
+        if forget:
+            updated=old.copy()
+            updated.pop(field,None)
+            if updated["provider"]==service:
+                updated["provider"]="codex"
+        else:
+            secret=credential(updated,key,service=service)
+            if key:
+                updated[field]=base64.b64encode(protect(secret.encode("ascii"))).decode("ascii")
+    elif key or forget:
+        raise RequestError("请先选择使用密钥的 AI 服务。")
     path=settings_path()
     path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent,delete=False,mode="w",encoding="utf-8") as out:
@@ -115,6 +137,77 @@ def save(config,key="",*,forget=False):
     finally:
         tmp.unlink(missing_ok=True)
     return public(updated)
+
+
+def cli_env():
+    env=os.environ.copy()
+    for name in ("CODEX_API_KEY","OPENAI_API_KEY","DEEPSEEK_API_KEY"):
+        env.pop(name,None)
+    return env
+
+
+def quota_windows(result):
+    buckets=result.get("rateLimitsByLimitId") or {}
+    bucket=buckets.get("codex") or result.get("rateLimits") or {}
+    if bucket.get("limitId") not in (None,"codex"):
+        raise ValueError()
+    windows=[]
+    for group in ("primary","secondary"):
+        window=bucket.get(group)
+        if window is None:
+            continue
+        used=window.get("usedPercent")
+        duration=window.get("windowDurationMins")
+        if type(used) is not int or used<0 or (duration is not None and type(duration) is not int):
+            raise ValueError()
+        windows.append(dict(minutes=duration,remaining=max(0,100-used)))
+    if not windows:
+        raise ValueError()
+    return windows
+
+
+def codex_limits(exe):
+    """Read the signed-in account's Codex windows, never account details or credits."""
+    if not exe:
+        raise RequestError("未找到 Codex CLI。")
+    try:
+        with tempfile.TemporaryDirectory() as folder, subprocess.Popen(
+                [exe,"app-server","--listen","stdio://"],cwd=folder,env=cli_env(),
+                stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0)) as proc:
+            def send(**msg):
+                proc.stdin.write(json.dumps(msg).encode()+b"\n")
+                proc.stdin.flush()
+            timer=threading.Timer(35,proc.kill)
+            timer.start()
+            try:
+                info=dict(name="age_studio",title="AGE",version="1.1")
+                send(id=1,method="initialize",params=dict(clientInfo=info))
+                for line in proc.stdout:
+                    msg=json.loads(line)
+                    if "method" in msg:
+                        continue
+                    if msg.get("error"):
+                        break
+                    if msg.get("id")==1:
+                        send(method="initialized")
+                        send(id=2,method="account/rateLimits/read")
+                    elif msg.get("id")==2:
+                        return quota_windows(msg.get("result"))
+            finally:
+                timer.cancel()
+                proc.kill()
+    except (OSError,ValueError,TypeError,AttributeError,RecursionError):
+        pass
+    raise RequestError("无法读取 Codex 订阅额度。请检查 ChatGPT 登录、网络和 CLI 版本。")
+
+
+def check_reserve(exe,reserve):
+    if not reserve:
+        return
+    remaining=min(w["remaining"] for w in codex_limits(exe))
+    if remaining<=reserve:
+        raise RequestError(f"Codex 周期剩余 {remaining}%，已达到保留线 {reserve}%，本次请求已停止。")
 
 
 def request(key,body,timeout):
