@@ -83,13 +83,14 @@
 <dialog id="ai" aria-labelledby="aiTitle">
   <div class="title"><h2 id="aiTitle">AI 设置</h2><button class="icon" id="aiClose" title="关闭"><i data-icon="x"></i></button></div>
   <p>网页和桌面共用本机设置。发送需求时，所选服务会收到本轮对话与相关项目资料。</p>
-  <label>AI 服务<select id="provider"><option value="deepseek">DeepSeek API</option><option value="codex_api">Codex API Key</option><option value="codex">Codex 本机登录</option></select></label>
+  <label>AI 服务<select id="provider"><option value="deepseek">DeepSeek API</option><option value="openai">OpenAI API 直连</option><option value="codex_api">Codex API Key</option><option value="codex">Codex 本机登录</option></select></label>
   <div id="keyFields">
     <label>API Key<input id="secret" type="password" autocomplete="off" spellcheck="false" maxlength="253" placeholder="填写 DeepSeek API Key"></label>
     <small id="keyHint"></small>
+    <div id="openaiFields" hidden><small>通过 Responses API 调用 GPT-6.3 Astra（中等推理）。可使用已到账的 ChatGPT 订阅赠额，余额用完后按 API 账户的计费设置处理。</small></div>
     <div id="codexFields" hidden>
       <label>Codex 模型 ID（可选）<input id="codexModel" type="text" maxlength="96" autocomplete="off" spellcheck="false" placeholder="留空使用 CLI 默认模型"></label>
-      <small>需安装 Codex CLI。使用 OpenAI API 额度，和 ChatGPT 订阅分开计费。API 请求失败时不会切回订阅。</small>
+      <small>需安装 Codex CLI。已领取 ChatGPT API 赠额的组织请选「OpenAI API 直连」。API 请求失败时不会切回订阅。</small>
     </div>
     <div class="models" id="dsFields">
       <label>创意讨论<select id="chatModel"></select></label>

@@ -156,7 +156,7 @@ def studio_data(name,ms=None):
     stamp = min(12600,until//2) if ms is None else ms
     age.check(0<=stamp<=until,"time outside replay")
     ai=provider.public()
-    return {"ai":ai,"codex":ai["provider"]!="deepseek" and bool(codex_path()),"games":games,"selected":selected,"ms":stamp,"sprites":age.sprites(),
+    return {"ai":ai,"codex":ai["provider"] in ("codex","codex_api") and bool(codex_path()),"games":games,"selected":selected,"ms":stamp,"sprites":age.sprites(),
             "textures":sorted(f.stem for f in age.TEXTURES.glob("*.json")),"skipped":skipped}
 
 

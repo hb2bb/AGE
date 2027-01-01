@@ -1,0 +1,37 @@
+{
+  "until": 3700,
+  "inputs": [
+    [
+      0,
+      "press:270:500"
+    ],
+    [
+      80,
+      "release:270:500"
+    ],
+    [
+      400,
+      "press:310:610"
+    ],
+    [
+      480,
+      "release:310:610"
+    ],
+    [
+      2350,
+      "press:233:540"
+    ],
+    [
+      2430,
+      "release:233:540"
+    ]
+  ],
+  "expect": {
+    "started": true,
+    "shots": 2,
+    "hits": 2,
+    "misses": 0,
+    "ready": true,
+    "speed": 165
+  }
+}

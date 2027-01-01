@@ -57,7 +57,7 @@ target 是次数。仅 garden 支持 skill 和 hero，arena 支持 weapon。base
     elif discuss:
         policy=creative.PROMPT
     limit=timeout if timeout is not None else (age.content.AUTHOR_SECONDS if author else 150)
-    if provider.selected()["provider"]=="deepseek":
+    if provider.selected()["provider"] in ("deepseek","openai"):
         reply,patch=provider.answer(policy,payload,author=author,design=design,timeout=limit)
     else:
         reply,patch=codex_answer(policy,payload,limit,author)

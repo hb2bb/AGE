@@ -1,0 +1,1 @@
+function play(s,ms,config){if(s.result)return '';if(!s.started)return 'press:270:500';if(s.bead)return '';if(s.ready&&Math.abs(s.offset)<=s.cfg.catchRadius*0.65)return 'press:270:500';return ''; }

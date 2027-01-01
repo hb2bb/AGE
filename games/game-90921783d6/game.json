@@ -1,0 +1,27 @@
+{
+  "title": "月港引航",
+  "controls": "点击任意位置或按空格投递能源珠。观察预测标记，提前投放；能源珠落定后才能再次投递。接住4颗获胜，漏接3颗失败。结算后点击重开。",
+  "palette": [
+    "#101936",
+    "#148F97",
+    "#FFB647"
+  ],
+  "config": {
+    "seed": 7,
+    "left": 94,
+    "right": 446,
+    "dropX": 270,
+    "dropY": 300,
+    "catchY": 692,
+    "fallFrames": 60,
+    "catchRadius": 60,
+    "baseSpeed": 135,
+    "speedStep": 15,
+    "goal": 4,
+    "limit": 3
+  },
+  "template": "agent",
+  "scene": "canvas",
+  "protocol": 2,
+  "id": "game-90921783d6"
+}

@@ -2,7 +2,7 @@
 
 网页入口 agent/webstudio.py 只接受本机指定来源的 JSON 请求和白名单内的静态文件。沿用桌面版的讨论、开发、验证与保存入口。每个服务同时执行一个创作任务。Web Worker 在两套独立的 QuickJS WASM 上下文运行相同的模拟和绘图协议。Canvas、音效与键盘指针输入由网页管理。离线 HTML 只嵌入当前游戏运行数据和播放器。[网页使用说明](web.md)。
 
-agent/provider.py 在一次创作请求的整个生命周期内固定模型供应商。Codex 本机登录可在每次调用前用 app-server 查询订阅额度，启用保留比例后若查询失败或触线则停止。Codex API 模式通过临时 CODEX_HOME 和子进程 CODEX_API_KEY 隔离认证，不更新 CLI 登录。DeepSeek 模式直接向官方 HTTPS 接口发送系统指令和 JSON 资料，不依赖 CLI，不自动回退。模型返回的 reply 和 patch 经过结构检查，再进入已有创作、验证和保存路径。服务凭据与游戏目录隔离，前端只读取公开状态。讨论、开发、查询订阅额度和测试连接才请求在线服务。
+agent/provider.py 在一次创作请求的整个生命周期内固定模型供应商。Codex 本机登录可在每次调用前用 app-server 查询订阅额度，启用保留比例后若查询失败或触线则停止。Codex API 模式通过临时 CODEX_HOME 和子进程 CODEX_API_KEY 隔离认证，不更新 CLI 登录。OpenAI 直连以 store=false 调用 Responses API，按 chat_schema.json 解析结果，独立保存密钥。DeepSeek 模式直接向官方 HTTPS 接口发送系统指令和 JSON 资料，不依赖 CLI，不自动回退。模型返回的 reply 和 patch 经过结构检查，再进入已有创作、验证和保存路径。服务凭据与游戏目录隔离，前端只读取公开状态。讨论、开发、查询订阅额度和测试连接才请求在线服务。
 
 协议 2 的统一入口为 agent。新增游戏只新增 games/<id> 项目。[接口和资源限制](agent.md)。无中途存档，项目、脚本与回放持久化，读档从 init 重建。运行中的游戏不写磁盘。协议 1 的注册表保持兼容。
 

@@ -31,7 +31,7 @@ var usage_note=""
 
 func ai_name():
 	var service = studio.catalog.get("ai",{}).get("provider","codex")
-	return {"deepseek":"DeepSeek","codex_api":"Codex API"}.get(service,"Codex CLI")
+	return {"openai":"Astra 6.3 · 中","deepseek":"DeepSeek","codex_api":"Codex API"}.get(service,"Codex CLI")
 
 func refresh_ai():
 	if settings_open and not ticket:
@@ -405,7 +405,9 @@ func _process(_delta):
 		for item in data.usage:
 			total+=int(item.input)+int(item.output)
 		usage_note="   ·   %d tokens"%total
-		if data.has("estimatedCny"):
+		if data.has("estimatedUsd"):
+			usage_note+="   ·   约 US$%.4f"%float(data.estimatedUsd)
+		elif data.has("estimatedCny"):
 			usage_note+="   ·   约 ¥%.3f–%.3f"%data.estimatedCny
 	if op=="rewind":
 		var next=queued

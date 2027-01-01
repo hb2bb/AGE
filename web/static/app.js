@@ -206,8 +206,8 @@ async function run(op,visual=false){
     say(local?"本地工具":"AGE 助手",data.reply,!local);
     if(data.usage?.length){
       const tokens=data.usage.reduce((n,r)=>n+r.input+r.output,0);
-      const estimate=data.estimatedCny?" · 约 ¥"+data.estimatedCny.join("–"):"";
-      say("本地工具",data.usage.length+" 次 DeepSeek 请求 · "+tokens.toLocaleString()+" tokens"+estimate,false);
+      const estimate=data.estimatedUsd!=null?" · 约 US$"+data.estimatedUsd.toFixed(4):data.estimatedCny?" · 约 ¥"+data.estimatedCny.join("–"):"";
+      say("本地工具",data.usage.length+" 次 "+aiNames[aiConfig.provider]+" 请求 · "+tokens.toLocaleString()+" tokens"+estimate,false);
     }
     if(data.pkg&&matchMedia("(max-width:780px)").matches)window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){
@@ -290,24 +290,27 @@ $("message").onkeydown=e=>{
 let aiConfig;
 const presets={"deepseek-flash":"DeepSeek Flash","deepseek-v4-pro":"DeepSeek V4 Pro"};
 for(const id of ["chatModel","codeModel"])for(const [model,label] of Object.entries(presets))$(id).add(new Option(label,model));
-const aiNames={deepseek:"DeepSeek",codex_api:"Codex API",codex:"Codex CLI"};
+const aiNames={openai:"Astra 6.3 · 中",deepseek:"DeepSeek",codex_api:"Codex API",codex:"Codex CLI"};
 function connection(data){
   aiConfig=data.ai;
   const service=aiConfig.provider;
   const ready=service==="deepseek"?aiConfig.saved||aiConfig.env:
+    service==="openai"?aiConfig.openaiSaved||aiConfig.openaiEnv:
     data.codex&&(service==="codex"||aiConfig.codexSaved||aiConfig.codexEnv);
   $("connection").classList.toggle("ready",!!ready);
   $("connection").replaceChildren(el("b"),aiNames[service]+(ready?"":" · 未配置")+" · AI 设置");
 }
 function aiFields(){
   const service=$("provider").value;
-  const ds=service==="deepseek",saved=ds?aiConfig.saved:aiConfig.codexSaved;
-  const fromEnv=ds?aiConfig.env:aiConfig.codexEnv;
-  const envName=ds?"DEEPSEEK_API_KEY":"CODEX_API_KEY 或 OPENAI_API_KEY";
+  const ds=service==="deepseek",direct=service==="openai";
+  const saved=ds?aiConfig.saved:direct?aiConfig.openaiSaved:aiConfig.codexSaved;
+  const fromEnv=ds?aiConfig.env:direct?aiConfig.openaiEnv:aiConfig.codexEnv;
+  const envName=ds?"DEEPSEEK_API_KEY":direct?"OPENAI_API_KEY":"CODEX_API_KEY 或 OPENAI_API_KEY";
   $("keyFields").hidden=service==="codex";
   $("testKey").textContent=service==="codex"?"查询额度":"测试连接";
   $("cliHint").hidden=service!=="codex";
   $("dsFields").hidden=!ds;
+  $("openaiFields").hidden=!direct;
   $("codexFields").hidden=service!=="codex_api";
   $("forgetKey").hidden=service==="codex"||!saved;
   $("secret").disabled=!aiConfig.canStore;

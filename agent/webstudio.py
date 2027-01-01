@@ -136,7 +136,7 @@ class Studio(ThreadingHTTPServer):
         self.origin="http://127.0.0.1:"+str(self.server_port)
         self.lock=threading.Lock()
         self.task=None
-        self.codex=bool(sdk.codex_path()) if provider.public()["provider"]!="deepseek" else False
+        self.codex=bool(sdk.codex_path()) if provider.public()["provider"] in ("codex","codex_api") else False
 
     def api(self,req):
         op=req["op"]
@@ -157,7 +157,7 @@ class Studio(ThreadingHTTPServer):
                 with self.lock:
                     age.check(not self.task or self.task.get("done"),"请等待当前任务完成。")
                     settings=provider.save(config,secret,forget=op=="aiForget")
-                    self.codex=bool(sdk.codex_path()) if settings["provider"]!="deepseek" else False
+                    self.codex=bool(sdk.codex_path()) if settings["provider"] in ("codex","codex_api") else False
                     return dict(ai=settings,codex=self.codex)
             except provider.RequestError as exc:
                 raise ValueError(str(exc)) from None

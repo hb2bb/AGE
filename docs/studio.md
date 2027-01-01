@@ -28,7 +28,7 @@ Windows 便携版请解压到新目录。保留原目录，把个人项目从 ga
 
 ## 旧版项目对话
 
-本地工具可分析四组输入，预览另一套配色，或展示当前状态，不发网络请求。示例问题只填入输入框。点击对话下方「AI 设置」可选择 [DeepSeek、Codex API Key 或 Codex 本机登录](web.md#ai-设置)。点击发送或 Ctrl + Enter 调用已选服务，要求网络可用。Codex 本机登录可设置订阅额度保留比例。Codex API Key 模式单独计费。可用 codex login status 查看状态。未自动找到程序时请用 AGE_CODEX 指定 codex.exe 绝对路径。发行包不含该程序或账号。
+本地工具可分析四组输入，预览另一套配色，或展示当前状态，不发网络请求。示例问题只填入输入框。点击对话下方「AI 设置」可选择 [OpenAI API 直连、DeepSeek、Codex API Key 或 Codex 本机登录](web.md#ai-设置)。点击发送或 Ctrl + Enter 调用已选服务，要求网络可用。Codex 本机登录可设置订阅额度保留比例。Codex API Key 模式单独计费。可用 codex login status 查看状态。未自动找到程序时请用 AGE_CODEX 指定 codex.exe 绝对路径。发行包不含该程序或账号。
 
 消息将附带当前 game.json、部件库、状态快照（最多 20 个实体、最近 10 条事件）和最近 8 条对话。不会附带屏幕截图或其他游戏源码。临时通信文件位于 build/dialogs，正常完成会清除。游戏切换或关闭工作台时不保留界面聊天历史。不要提交敏感信息。外部服务的记录遵循所用账号和服务设置。
 

@@ -146,6 +146,43 @@ class ProviderTest(unittest.TestCase):
             self.request.assert_not_called()
             self.assertFalse(self.path.exists())
 
+    def test_openai_direct(self):
+        def response(reply,patch):
+            text=json.dumps(dict(reply=reply,patch=json.dumps(patch)))
+            return dict(status="completed",usage=dict(input_tokens=15,output_tokens=8),
+                        output=[dict(type="reasoning"),dict(type="message",content=[dict(type="output_text",text=text)])])
+        cfg=dict(provider.DEFAULTS,provider="openai")
+        self.request.side_effect=[response("OK",{}),response("好",dict(title="回声环")),response("玩法",echo_game()),
+                                  dict(status="incomplete"),response(self.fake,{})]
+        with patch.dict(os.environ,OPENAI_API_KEY=self.fake),webstudio.Studio(0) as server:
+            self.assertTrue(server.api(dict(op="aiTest",config=cfg))["connected"])
+            self.assertTrue(server.api(dict(op="aiSave",config=cfg))["ai"]["openaiEnv"])
+            result=webstudio.job(dict(op="discuss",message="回声环"),lambda p:None)
+            self.assertEqual(result["usage"][0]["input"],15)
+            self.assertNotIn("estimatedCny",result)
+            self.assertEqual(result["estimatedUsd"],0.00044)
+            self.assertEqual(provider.estimate_usd([dict(model="gpt-6.3-astra",input=12000,cached=4000,
+                              cacheWrite=7000,cacheWrite12h=2000,output=500)]),0.1196)
+            self.assertEqual(dialog.ask({},author=True)[1],echo_game())
+            self.assertTrue(self.request.call_args.kwargs["openai"])
+            body=self.request.call_args.args[1]
+            self.assertFalse(body["store"])
+            self.assertEqual(body["model"],"gpt-6.3-astra")
+            self.assertEqual(body["reasoning"],{"effort":"medium"})
+            self.assertTrue(body["text"]["format"]["strict"])
+            self.assertNotIn(self.fake,json.dumps(body))
+            for _ in range(2):
+                with self.assertRaises(provider.RequestError):
+                    dialog.ask({})
+        with patch.object(provider.http.client,"HTTPSConnection") as conn:
+            res=conn.return_value.getresponse.return_value
+            res.status=429
+            res.read.return_value=b"credit_balance_exhausted"
+            with self.assertRaisesRegex(provider.RequestError,"额度不足"):
+                transport(self.fake,{},10,openai=True)
+            self.assertEqual(conn.call_args.args[0],"api.openai.com")
+            self.assertEqual(conn.return_value.request.call_args.args[1],"/v1/responses")
+
     def test_subscription_guard(self):
         bucket=dict(primary=dict(usedPercent=60,windowDurationMins=300),
                     secondary=dict(usedPercent=70,windowDurationMins=10080))

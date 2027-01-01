@@ -1,4 +1,4 @@
-"""AGE model selection, per-service credentials and direct DeepSeek JSON transport."""
+"""AGE model selection, per-service credentials and direct model transports."""
 import base64
 from contextvars import ContextVar
 import ctypes
@@ -21,9 +21,12 @@ class RequestError(subprocess.SubprocessError):
 FLASH="deepseek-flash"
 PRO="deepseek-v4-pro"
 MODELS=(FLASH,PRO)
+OPENAI_MODEL="gpt-6.3-astra"
+OPENAI_EFFORT="medium"
 DEFAULTS=dict(provider="codex",chat=FLASH,code=PRO,codexModel="",reserve=0)
 # Keep the original "protected" field compatible with existing DeepSeek profiles.
 SERVICES={"deepseek":("protected","DeepSeek",("DEEPSEEK_API_KEY",)),
+          "openai":("openaiProtected","OpenAI",("OPENAI_API_KEY",)),
           "codex_api":("codexProtected","OpenAI",("CODEX_API_KEY","OPENAI_API_KEY"))}
 _current=ContextVar("age_ai_request",default=None)
 
@@ -55,7 +58,7 @@ def protect(data,*,decrypt=False):
 
 
 def validate(config):
-    if not isinstance(config,dict) or config.get("provider") not in ("codex","codex_api","deepseek") or any(
+    if not isinstance(config,dict) or config.get("provider") not in ("codex",*SERVICES) or any(
             config.get(k) not in MODELS for k in ("chat","code")):
         raise RequestError("请选择支持的 AI 服务和模型。")
     model=config.get("codexModel","")
@@ -84,6 +87,7 @@ def load():
 def public(config=None):
     cfg=config or load()
     return dict(validate(cfg),saved=bool(cfg.get("protected")),env=bool(os.getenv("DEEPSEEK_API_KEY")),
+                openaiSaved=bool(cfg.get("openaiProtected")),openaiEnv=bool(os.getenv("OPENAI_API_KEY")),
                 codexSaved=bool(cfg.get("codexProtected")),codexEnv=bool(os.getenv("CODEX_API_KEY") or os.getenv("OPENAI_API_KEY")),
                 canStore=sys.platform=="win32")
 
@@ -210,33 +214,48 @@ def check_reserve(exe,reserve):
         raise RequestError(f"Codex 周期剩余 {remaining}%，已达到保留线 {reserve}%，本次请求已停止。")
 
 
-def request(key,body,timeout):
-    conn=http.client.HTTPSConnection("api.deepseek.com",timeout=timeout)
+def request(key,body,timeout,*,openai=False):
+    host,path,name=(("api.openai.com","/v1/responses","OpenAI") if openai else
+                    ("api.deepseek.com","/chat/completions","DeepSeek"))
+    conn=http.client.HTTPSConnection(host,timeout=timeout)
     try:
-        conn.request("POST","/chat/completions",json.dumps(body,ensure_ascii=False).encode(),
+        conn.request("POST",path,json.dumps(body,ensure_ascii=False).encode(),
                      {"Content-Type":"application/json","Authorization":"Bearer "+key})
         res=conn.getresponse()
         if res.status!=200:
             hint={400:"请求格式或上下文长度不符合模型要求",401:"密钥无效，请重新填写",402:"余额不足，请检查充值状态",
                   403:"访问被拒绝",422:"请检查模型或生成参数",429:"请求过于频繁，请稍后重试",
                   500:"服务暂时异常",503:"服务繁忙，请稍后重试"}
-            raise RequestError(f"DeepSeek HTTP {res.status} · "+hint.get(res.status,"请求未成功"))
+            if openai:
+                hint[403]="请检查模型访问权限和 Responses 写入权限"
+                hint[404]="模型不可用，请检查项目权限"
+                if res.status==429:
+                    message=res.read(16384)
+                    if any(code in message for code in (b"insufficient_quota",b"credit_balance_exhausted",b"billing_hard_limit")):
+                        hint[429]="可用额度不足或达到密钥限额，请检查 API 账单"
+            raise RequestError(f"{name} HTTP {res.status} · "+hint.get(res.status,"请求未成功"))
         data=res.read(4_000_001)
         if len(data)>4_000_000:
-            raise RequestError("DeepSeek 返回内容过长，请拆分生成任务。")
+            raise RequestError(name+" 返回内容过长，请拆分生成任务。")
         return json.loads(data)
     except TimeoutError:
-        raise RequestError("DeepSeek 请求超时，项目没有改动。") from None
+        raise RequestError(name+" 请求超时，项目没有改动。") from None
     except (OSError,http.client.HTTPException):
-        raise RequestError("无法连接 DeepSeek，请检查网络和系统证书。") from None
+        raise RequestError("无法连接 "+name+"，请检查网络和系统证书。") from None
     except ValueError:
-        raise RequestError("DeepSeek 返回内容无法解析。") from None
+        raise RequestError(name+" 返回内容无法解析。") from None
     finally:
         conn.close()
 
 
 def connection(config,key=""):
     cfg=validate(config)
+    if cfg["provider"]=="openai":
+        secret=credential(load(),key,service="openai")
+        result,_=responses(secret,"Return exactly this JSON object: {\"reply\":\"OK\",\"patch\":\"{}\"}",{},512,60)
+        if result!={"reply":"OK","patch":"{}"}:
+            raise RequestError("OpenAI 未返回预期的连接测试结果。")
+        return dict(connected=True,model=OPENAI_MODEL)
     if cfg["provider"]!="deepseek":
         raise RequestError("请选择 DeepSeek。")
     secret=credential(load(),key)
@@ -267,6 +286,22 @@ def estimate(records):
     return [round(total/1e6,4),round(total*2/1e6,4)]
 
 
+def estimate_usd(records):
+    """Standard short-context GPT-6.3 Astra text rates, USD per million tokens."""
+    total=0
+    for r in records:
+        if r["model"]!="gpt-6.3-astra" or r["input"]>272000 or r.get("tier","default") not in ("default","standard",None):
+            return None
+        cached=r["cached"]
+        writes=r.get("cacheWrite",0)
+        long_writes=r.get("cacheWrite12h",0)
+        regular=r["input"]-cached-writes
+        if min(regular,cached,writes-long_writes,long_writes,r["output"])<0:
+            return None
+        total+=regular*8+cached*0.4+(writes-long_writes)*10+long_writes*20+r["output"]*40
+    return round(total/1e6,6)
+
+
 def run_task(callback,*args,**kwargs):
     """Pin one provider across the discussion, staged generation and any repair."""
     if _current.get() is not None:
@@ -277,7 +312,12 @@ def run_task(callback,*args,**kwargs):
         result=callback(*args,**kwargs)
         if records:
             result["usage"]=records
-            result["estimatedCny"]=estimate(records)
+            if selected()["provider"]=="deepseek":
+                result["estimatedCny"]=estimate(records)
+            elif selected()["provider"]=="openai":
+                usd=estimate_usd(records)
+                if usd is not None:
+                    result["estimatedUsd"]=usd
         return result
     finally:
         _current.reset(token)
@@ -316,8 +356,60 @@ def expand_view_colors(code):
     return re.sub(r"""(["'])#([0-9a-fA-F]{3,4})\1""",expand,code)
 
 
+def responses(key,policy,payload,limit,timeout):
+    schema=json.loads(Path(__file__).with_name("chat_schema.json").read_text("utf-8"))
+    body=dict(model=OPENAI_MODEL,store=False,instructions=policy,
+              input=json.dumps(payload,ensure_ascii=False,allow_nan=False),
+              text=dict(format=dict(type="json_schema",name="age_reply",strict=True,schema=schema)),
+              reasoning=dict(effort=OPENAI_EFFORT),max_output_tokens=limit)
+    data=request(key,body,timeout,openai=True)
+    try:
+        if data["status"]!="completed":
+            raise RequestError("OpenAI 输出未完成，请拆分需求后重试。")
+        texts=[part["text"] for item in data["output"] if item["type"]=="message"
+               for part in item["content"] if part["type"]=="output_text"]
+        if len(texts)!=1:
+            raise ValueError()
+        obj=json.loads(texts[0])
+        if (not isinstance(obj,dict) or set(obj)!={"reply","patch"} or
+                not all(isinstance(v,str) and key not in v for v in obj.values())):
+            raise ValueError()
+        usage=data.get("usage") or {}
+        details=usage.get("input_tokens_details") or {}
+        return obj,dict(input=int(usage.get("input_tokens",0)),output=int(usage.get("output_tokens",0)),
+                        cached=int(details.get("cached_tokens",0)),cacheWrite=int(details.get("cache_write_tokens",0)),
+                        cacheWrite12h=int((details.get("cache_write_tokens_details") or {}).get("ttl_12h_tokens",0)),
+                        effort=OPENAI_EFFORT,tier=data.get("service_tier"))
+    except (TypeError,ValueError,KeyError,AttributeError,RecursionError):
+        raise RequestError("OpenAI 未返回有效的结构化结果。") from None
+
+
+def openai_answer(cfg,policy,payload,author,timeout):
+    key=credential(cfg,service="openai")
+    if author:
+        policy+="\n"+contract(payload)
+    policy+="\n最终必须将 patch 对象序列化为 JSON 字符串，未修改时为 \"{}\"。"
+    start=time.monotonic()
+    obj,usage=responses(key,policy,payload,12000 if author else 4096,timeout)
+    context=_current.get()
+    if context:
+        context[1].append(dict(model=OPENAI_MODEL,stage=payload.get("phase","author" if author else "chat"),
+                               seconds=round(time.monotonic()-start,2),**usage))
+    try:
+        patch=json.loads(obj["patch"]) if obj["patch"].strip() else {}
+        if not isinstance(patch,dict) or key in json.dumps(patch):
+            raise ValueError()
+    except (ValueError,RecursionError):
+        raise RequestError("OpenAI 返回的项目修改格式无效。") from None
+    if author and isinstance(patch.get("view"),str):
+        patch["view"]=expand_view_colors(patch["view"])
+    return obj["reply"],patch
+
+
 def answer(policy,payload,*,author,design,timeout):
     cfg=selected()
+    if cfg["provider"]=="openai":
+        return openai_answer(cfg,policy,payload,author,timeout)
     key=credential(cfg)
     model=cfg["code" if author or design else "chat"]
     body=dict(model=model,thinking={"type":"disabled"},stream=False,
