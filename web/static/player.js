@@ -1,5 +1,12 @@
 // Browser player for AGE protocol 2. No project code executes in the page.
 "use strict";
+// Keep a held finger in the game without suppressing normal text or mouse menus.
+document.addEventListener("contextmenu",ev=>{
+  if(!ev.target.closest?.("canvas,button,.brand"))return;
+  if(ev.pointerType==="touch"||ev.sourceCapabilities?.firesTouchEvents||
+     (!ev.pointerType&&matchMedia("(pointer:coarse)").matches))ev.preventDefault();
+});
+
 function sheet(img) {
   return img.frames.map(rows=>{
     const c=document.createElement("canvas"); c.width=rows[0].length;c.height=rows.length;

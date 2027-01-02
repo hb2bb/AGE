@@ -1,5 +1,8 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;--lav:#b69bff;font:15px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;--gutter:max(4vw,calc((100vw - 1250px)/2))}
+html{background:#111117;-webkit-tap-highlight-color:transparent}
+button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+::selection{color:#fff;background:#57458e}
 body{margin:0;background:#111117;color:#f2f1f8}
 [hidden]{display:none!important}
 button,input,select{font:inherit;color:inherit}

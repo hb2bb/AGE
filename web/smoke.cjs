@@ -1,6 +1,45 @@
 // Run against a disposable local fixture, never against a user's active workspace.
 const {chromium}=require('playwright-core');
 const {strict:assert}=require('assert');
+
+async function checkTouchTarget(page,selector,protectedTarget){
+  const style=await page.locator(selector).first().evaluate(node=>{
+    const css=getComputedStyle(node);
+    const menu=pointerType=>node.dispatchEvent(new PointerEvent("contextmenu",
+      {pointerType,bubbles:true,cancelable:true}));
+    return [css.webkitTapHighlightColor,css.userSelect,css.touchAction,menu("touch"),menu("mouse")];
+  });
+  assert.equal(style[0],"rgba(0, 0, 0, 0)",selector);
+  assert.equal(style[1]==="none",protectedTarget,selector);
+  assert.equal(style[2]==="none",selector==="canvas"||selector==="#publicGame"||selector==="#game",selector);
+  assert.equal(style[3],!protectedTarget,selector);
+  assert.equal(style[4],true,selector);
+}
+
+async function holdAndDrag(page,selector){
+  await checkTouchTarget(page,selector,true);
+  const target=page.locator(selector);
+  await target.scrollIntoViewIfNeeded();
+  const events=await target.evaluateHandle(canvas=>{
+    const trace=[];
+    for(const type of ["pointerdown","pointermove","pointerup","pointercancel"]){
+      canvas.addEventListener(type,e=>{if(e.pointerType==="touch")trace.push(type)});
+    }
+    return trace;
+  });
+  const r=await target.boundingBox(),point={x:r.x+r.width/2,y:r.y+r.height/2};
+  const session=await page.context().newCDPSession(page);
+  const send=(type,touchPoints)=>session.send("Input.dispatchTouchEvent",{type,touchPoints});
+  await send("touchStart",[point]);
+  await page.waitForTimeout(850);
+  await send("touchMove",[{x:point.x+32,y:point.y-18}]);
+  await send("touchEnd",[]);
+  await session.detach();
+  const recorded=await events.jsonValue();
+  await events.dispose();
+  assert.deepEqual([...new Set(recorded)],["pointerdown","pointermove","pointerup"]);
+}
+
 (async()=>{
   const browser=await chromium.launch({headless:true,executablePath:process.env.AGE_BROWSER||undefined});
   try{
@@ -99,7 +138,8 @@ const {strict:assert}=require('assert');
     assert.equal(await page.innerText('#playTitle'),'回声环');
     await page.click('#backHall');
     await page.click('#leaveHall');
-    const other=await browser.newPage({viewport:{width:375,height:780}});
+    const mobile={viewport:{width:375,height:780},isMobile:true,hasTouch:true};
+    const other=await browser.newPage(mobile);
     await other.goto(origin);
     await other.waitForSelector('#cards .hallCard');
     assert.equal(await other.locator('#connection,#notice,.compose .foot').count(),0);
@@ -114,14 +154,24 @@ const {strict:assert}=require('assert');
         body:JSON.stringify({op,id:1,uid:1,admin:true})})).status,op);
       assert.equal(code,403);
     }
+    await checkTouchTarget(other,'.hallCard strong',true);
+    await checkTouchTarget(other,'#findGame',false);
     await other.fill('#findGame','声波港');
     await other.locator('#cards button').filter({hasText:'声波港'}).click();
     await other.waitForSelector('#publicCover',{state:'hidden'});
     assert.equal(await other.innerText('#playTitle'),'声波港');
+    await holdAndDrag(other,'#publicGame');
     assert.equal(await other.isVisible('#viewOrigin'),false);
     await other.click('#backHall');
     await other.click('#journal');
     await other.waitForSelector('#cards .empty');
+    await other.click('#new');
+    await checkTouchTarget(other,'#message',false);
+    await checkTouchTarget(other,'#game',true);
+    await other.fill('#message','保留文字选择');
+    assert.equal(await other.locator('#message').evaluate(input=>{
+      input.select();return input.selectionEnd-input.selectionStart;
+    }),6);
     assert.equal((await other.goto(origin+'/admin')).status(),403);
     await other.close();
     await page.click('#hall');
@@ -195,14 +245,14 @@ const {strict:assert}=require('assert');
     const download=page.waitForEvent("download");
     await page.click('#export');
     const file=await download;
-    const standalone=await browser.newPage();
+    const standalone=await browser.newPage(mobile);
     await standalone.context().setOffline(true);
     const dest=require("path").resolve("build/test-offline.html");
     await file.saveAs(dest);
     await standalone.goto(require('url').pathToFileURL(dest).href);
     await standalone.waitForTimeout(650);
     assert.equal(await standalone.evaluate(()=>p.ready),true);
-    await standalone.click('canvas');
+    await holdAndDrag(standalone,'canvas');
     await standalone.waitForTimeout(200);
     assert.equal(await standalone.evaluate(()=>p.summary.pulse),3);
     assert.deepEqual(errors,[]);

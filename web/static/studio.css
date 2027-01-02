@@ -1,10 +1,14 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;--bg:#101015;--panel:#19191f;--line:#303037;--text:#f2f1f8;--muted:#9998ab;--lav:#b69bff;--mint:#63ddbc;font:15px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+html{background:var(--bg);-webkit-tap-highlight-color:transparent}
+button,canvas,.brand,.stage,.hallCard{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.brand img{-webkit-user-drag:none}
+::selection{color:#fff;background:#57458e}
 body{margin:0;background:var(--bg);color:var(--text);height:100dvh;overflow:hidden}
 [hidden]{display:none!important}
 button,textarea{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0;white-space:nowrap;border-radius:8px;transition:background .14s,color .14s,border-color .14s}
-button:hover{background:#ffffff0d;color:white}
+@media(hover:hover){button:hover{background:#ffffff0d;color:white}}
 button:disabled{opacity:.4;cursor:default}
 button:focus-visible{outline:2px solid var(--lav);outline-offset:3px}
 svg,i{width:19px;height:19px;display:block;flex:none}
@@ -38,7 +42,8 @@ main{display:grid;height:calc(100dvh - 68px);grid-template-columns:minmax(0,1fr)
 .divider{height:17px;margin:0 6px}
 .arena{min-height:0;min-width:0;display:grid;place-items:center;container-type:size}
 .screen{position:relative;aspect-ratio:9/16;height:min(100cqh,170cqw);border-radius:20px;background:#161331;box-shadow:0 0 0 1px #716396,0 0 0 6px #24212e,0 0 0 7px #383641,0 15px 70px #0009,0 0 100px #7356fc17;overflow:hidden}
-canvas{display:block;height:100%;width:100%;outline:0;touch-action:none;user-select:none;cursor:pointer}
+canvas{display:block;height:100%;width:100%;outline:0;cursor:pointer}
+#game,#publicGame{touch-action:none}
 #cover{position:absolute;inset:0;background:#100e22cb;white-space:pre-wrap;padding:25px;font-size:16px;line-height:1.9;overflow-wrap:anywhere}
 .help{color:#9594a7;justify-content:center;font-size:13px;gap:8px;padding:0 30px;text-align:center;line-height:1.45}
 .help span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
