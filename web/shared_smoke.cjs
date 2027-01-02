@@ -10,7 +10,7 @@ const {strict:assert}=require("assert");
     const p=await browser.newPage({extraHTTPHeaders:{"X-AGE-User":user,"X-AGE-Proxy":"a".repeat(64)}});
     p.on("pageerror",err=>errors.push(err.message));
     await p.goto(origin);
-    await p.waitForSelector("#send:enabled");
+    await p.waitForSelector("#new:enabled");
     assert.equal(await p.locator("#notice,#connection,.compose .foot").count(),0);
     assert.match(await p.textContent("#privacyText"),/服务器按账号/);
     assert.ok(!await p.isVisible("#ai"));
@@ -19,7 +19,8 @@ const {strict:assert}=require("assert");
   }
   try{
     const alice=await login("alice"),bob=await login("bob");
-    await bob.click("#hall");
+    await alice.click("#new");
+    assert.ok(!await alice.isVisible("#monitor"));
     await bob.waitForSelector("#cards .empty");
     await alice.fill("#message","我想做一个回声游戏");
     await alice.click("#send");
@@ -35,6 +36,8 @@ const {strict:assert}=require("assert");
     await bob.waitForSelector("#publicCover",{state:"hidden"});
     assert.ok(!await bob.isVisible("#viewOrigin"));
     const owner=await login("operator");
+    await owner.click("#new");
+    assert.ok(!await owner.isVisible("#monitor"));
     await owner.click("#hall");
     await owner.locator("#cards .hallCard").filter({hasText:"alice"}).click();
     await owner.click("#viewOrigin");

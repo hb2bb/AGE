@@ -1,4 +1,6 @@
 """Ship only the web host, headless engine, schema files and operator guide."""
+import json
+import sys
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -10,9 +12,20 @@ FILES+=["agent/"+n+".py" for n in """
 __init__ age balance content creative designer dialog gameplay hall js_worker monitor parts provider
 publish qa sdk shared simulate source systems topic transcript webstudio workspace""".split()]
 FILES+=["web/static/"+n for n in """
-app.js export.js hall.js index.html license.txt logo.svg monitor.css monitor.js player.js studio.css
+app.js covers.js export.js hall.js index.html license.txt logo.svg monitor.css monitor.js player.js studio.css
 transcript.css transcript.js vm.js""".split()]
 FILES+=[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/"engine").rglob("*.gd"))]
+
+
+def examples():
+    # Bundle only the playable exports of the repository's named sample projects.
+    sys.path.insert(0,str(ROOT))
+    from agent import age,webstudio
+    if age.GAMES!=ROOT/"games":
+        raise ValueError("Build from the repository examples without AGE_GAMES_DIR")
+    names=("ds-prism","ds-grove","sky-reef","ds-pulse","ds-orbit","ds-tide",
+           "tide-watch","star-candy","iron-dawn")
+    return {name:webstudio.playable(webstudio.read_project(name)) for name in names}
 
 
 def build(path):
@@ -23,6 +36,7 @@ def build(path):
             if source.resolve()!=source or not source.is_file():
                 raise ValueError(name)
             output.writestr(name,source.read_bytes().replace(b"\r\n",b"\n"))
+        output.writestr("web/showcase.json",json.dumps(examples(),ensure_ascii=False,separators=(",",":")))
         output.writestr("README.md",(ROOT/"docs/server.md").read_bytes())
     with ZipFile(path) as archive:
         if archive.testzip() is not None:

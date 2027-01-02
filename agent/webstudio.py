@@ -20,7 +20,7 @@ ROOT = age.ROOT / "web/static"
 FILES = {"index.html":"text/html","studio.css":"text/css","app.js":"text/javascript",
          "monitor.js":"text/javascript","monitor.css":"text/css",
          "transcript.js":"text/javascript","transcript.css":"text/css",
-         "hall.js":"text/javascript","export.js":"text/javascript","player.js":"text/javascript","vm.js":"text/javascript","license.txt":"text/plain",
+         "covers.js":"text/javascript","hall.js":"text/javascript","export.js":"text/javascript","player.js":"text/javascript","vm.js":"text/javascript","license.txt":"text/plain",
          "logo.svg":"image/svg+xml"}
 ABI = {"base": js_worker.BASE, "sim": js_worker.SIM, "view": js_worker.VIEW}
 
@@ -158,7 +158,8 @@ def _job(req,notify,turn=None):
 
 
 class Studio(ThreadingHTTPServer):
-    def __init__(self,port,gateway=None):
+    def __init__(self,port,gateway=None,examples=None):
+        self.examples=examples or {}
         self.gateway=gateway
         self.hall=hall.Hall(gateway)
         self.waiting=deque()
@@ -180,6 +181,16 @@ class Studio(ThreadingHTTPServer):
             for table in ("journal","job_stats","transcript_turns"):
                 db.execute(f"UPDATE {table} SET status='interrupted' WHERE status='pending'")
 
+    def catalog(self,uid):
+        entries=self.hall.entries(uid,False,[] if self.gateway else saved_games())
+        published={item["game"] for item in entries}
+        for slug,pkg in self.examples.items():
+            if slug not in published:
+                game=pkg["game"]
+                entries.append(dict(id=0,op="example",stamp=0,status="ready",game=slug,
+                                    title=game["title"],detail=game["controls"],creator="AGE 精选"))
+        return entries
+
     def api(self,req,uid=hall.OWNER):
         op=req["op"]
         if self.gateway and op in ("aiStatus","aiSave","aiTest","aiForget","aiQuota","recover"):
@@ -190,7 +201,7 @@ class Studio(ThreadingHTTPServer):
             exclude=req.get("excludeOwner",False)
             report=self.monitor.report(uid,req.get("days",7),exclude)
             if not exclude:
-                catalog=self.hall.entries(uid,False,[] if self.gateway else saved_games())
+                catalog=self.catalog(uid)
                 report["catalogSize"]=len(catalog)
                 indexed={item["game"]:item for item in report["games"]}
                 for item in catalog:
@@ -217,7 +228,7 @@ class Studio(ThreadingHTTPServer):
                 if "latest" in req and req["latest"]==latest:
                     return dict(unchanged=True)
             personal=op=="records"
-            entries=self.hall.entries(uid,personal,[] if personal or self.gateway else saved_games())
+            entries=self.hall.entries(uid,True,[]) if personal else self.catalog(uid)
             if op=="hall":
                 self.monitor.visit(uid,"hall")
             return dict(items=entries)
@@ -225,11 +236,11 @@ class Studio(ThreadingHTTPServer):
             if req.get("entry"):
                 pkg=self.hall.play(uid,req["entry"])
             else:
-                age.check(not self.gateway,"请从大厅选择已发布的游戏。")
+                age.check(not self.gateway or req["game"] in self.examples,"请从大厅选择已发布的游戏。")
                 with self.hall.db() as db:
                     newer=db.execute("SELECT 1 FROM journal WHERE game=? AND status='ready' LIMIT 1",(req["game"],))
                     age.check(not newer.fetchone(),"大厅版本已更新，请重新打开大厅。")
-                pkg=playable(read_project(req["game"]))
+                pkg=self.examples.get(req["game"]) or playable(read_project(req["game"]))
             self.monitor.visit(uid,"arcade",pkg)
             return dict(pkg=pkg)
         if op=="aiStatus":

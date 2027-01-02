@@ -89,6 +89,7 @@ class Player {
       const name=ev.key===" "?"space":ev.key.toLowerCase().replace(/^arrow/,"");
       if(!/^[a-z0-9_+.-]{1,28}$/.test(name))return;
       if(ev.type==="keydown"){
+        if(!canvas.getClientRects().length)return;
         if(document.activeElement!==canvas&&document.activeElement!==document.body)return;
         if(document.querySelector("dialog[open]")&&!canvas.closest("dialog[open]"))return;
         this.held.add(name);this.input("down:"+name);

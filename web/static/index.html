@@ -9,11 +9,11 @@
 <link rel="stylesheet" href="/studio.css">
 <link rel="stylesheet" href="/monitor.css">
 <link rel="stylesheet" href="/transcript.css">
-<script defer src="/player.js"></script><script defer src="/app.js"></script><script defer src="/export.js"></script><script defer src="/hall.js"></script>
+<script defer src="/player.js"></script><script defer src="/app.js"></script><script defer src="/export.js"></script><script defer src="/covers.js"></script><script defer src="/hall.js"></script>
 <script defer src="/monitor.js"></script>
 <script defer src="/transcript.js"></script>
 </head>
-<body>
+<body class="home">
 <header class="mast">
   <div class="brand"><img src="/logo.svg" width="35" height="35" alt=""><b>AGE</b> <span>Studio</span></div>
   <div class="separator"></div>
@@ -23,7 +23,9 @@
   <button hidden class="bare" id="monitor" title="运营统计" aria-label="运营统计"><i data-icon="gauge"></i><span>运营统计</span></button>
   <button class="bare" id="hall" title="游戏大厅" aria-label="游戏大厅"><i data-icon="pad"></i><span>游戏大厅</span></button>
   <button class="bare" id="library" aria-label="我的游戏"><i data-icon="folder"></i><span>我的游戏</span></button>
-  <button class="primary" id="new"><i data-icon="plus"></i>新建游戏</button>
+  <button id="leaveHall" class="bare" hidden title="继续创作" aria-label="继续创作"><i data-icon="arrow"></i><span>继续创作</span></button>
+  <button class="primary" id="new" disabled><i data-icon="plus"></i><span id="newLabel">创作游戏</span></button>
+  <button id="creator" title="创作者信息" aria-label="创作者信息" aria-expanded="false" aria-controls="identity"><span></span></button>
 </header>
 <main>
 <section id="stage" class="stage" aria-label="游戏预览">
@@ -181,21 +183,24 @@
     <button class="primary" id="saveAI">保存设置</button>
   </div>
 </dialog>
-<dialog id="arcade" aria-labelledby="arcadeTitle">
-  <div class="title"><h2 id="arcadeTitle">游戏大厅</h2><button id="creator" title="查看创作者编号与恢复方法" aria-expanded="false" aria-controls="identity"></button><div class="spacer"></div><button class="icon" id="leaveHall" title="关闭大厅"><i data-icon="x"></i></button></div>
   <div id="identity" hidden>
-    <p id="identityHelp"></p>
+    <strong id="accountName"></strong><p id="identityHelp"></p>
     <input type="password" id="recoveryCode" placeholder="输入一次性恢复码" aria-label="一次性恢复码" maxlength="20" autocomplete="off">
     <button class="outline" id="recover">恢复身份</button>
     <p id="recoveryStatus" role="status"></p>
   </div>
-  <div class="hallBar">
-    <div class="segment"><button id="latest">全部游戏</button><button id="journal">我的生成记录</button></div>
-    <input id="findGame" type="search" placeholder="搜索作品或作者" aria-label="搜索作品或作者" maxlength="80">
+<section id="arcade" aria-labelledby="arcadeTitle">
+  <div class="hallHeading">
+    <h1 id="arcadeTitle">游戏大厅</h1><span id="hallInfo" role="status"></span>
+    <div class="spacer"></div>
+    <label class="search"><i data-icon="search"></i><input id="findGame" type="search" placeholder="搜索游戏或作者" aria-label="搜索游戏或作者" maxlength="80"></label>
   </div>
-  <div id="hallInfo" role="status"></div>
+  <div class="hallBar">
+    <div id="genres" role="group" aria-label="游戏分类"><button id="latest" class="active">全部游戏</button></div>
+    <button id="journal" title="我的生成记录" aria-label="我的生成记录" aria-pressed="false"><i data-icon="history"></i>我的生成记录</button>
+  </div>
   <div id="cards"></div>
-</dialog>
+</section>
 <dialog id="cabinet" aria-labelledby="playTitle">
   <div class="title"><h2 id="playTitle"></h2><div class="spacer"></div>
     <button class="outline" id="viewOrigin" hidden>创作记录</button>

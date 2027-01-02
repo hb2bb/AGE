@@ -108,7 +108,7 @@
     $("statStatus").textContent="正在汇总数据…";refresh();
   }
   $("monitor").onclick=()=>{
-    if(!admin||dialog.open)return;
+    if(!admin||$("monitor").hidden||dialog.open)return;
     pausedPlayer=player?.running?player.pkg:null;
     if(pausedPlayer)player.pause();
     dialog.showModal();reset();

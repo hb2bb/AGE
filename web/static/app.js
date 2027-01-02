@@ -7,6 +7,8 @@ function el(tag,cls,text){
   return node;
 }
 const paths={
+ search:"M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Z",
+ person:"M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 5 0 0 1 16 0v2",
  pad:"M7 6h10q3 0 4 5l1 6q-1 4-4 2l-3-3H9l-3 3q-3 2-4-2l1-6q1-5 4-5Z M6 11h4m-2-2v4m8-3h.1m2 2H18",
  folder:"M3 6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2z M3 10h18",
  plus:"M12 4v16M4 12h16",down:"m6 9 6 6 6-6",up:"M12 20V4m-7 7 7-7 7 7",
@@ -149,8 +151,9 @@ function showGame(next){
   }else player.stop();
   renderPlan();updateActions();
 }
-let conversationKey=crypto.randomUUID();
+let conversationKey=crypto.randomUUID(),editorReady=false;
 function start(next,mem={}){
+  editorReady=true;
   conversationKey=crypto.randomUUID();
   draft=mem.draft||"";concept=mem.concept||"";history=[];rounds=mem.rounds||0;brief=mem.brief||{};
   $("message").value="";$("log").replaceChildren();tab(false);setMode(draft?"author":"discuss");showGame(next);
@@ -170,6 +173,7 @@ async function select(item){
       const res=await task("resume",item);
       start(res.pkg||null,{...res,...res.memory});
     }
+    gallery.edit();
   }catch(e){toast(e.message)}
   finally{lock(false);updateActions()}
 }
@@ -279,7 +283,11 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("modes").hidden=$("menu").hidden=true;$("stage").classList.remove("expanded")}});
 $("chatTab").onclick=()=>tab(false);$("planTab").onclick=()=>tab(true);
-$("new").onclick=()=>{start(null);$("message").focus()};
+$("new").onclick=()=>{
+  if(busy||!player)return;
+  delete sessionStorage.game;
+  start(null);gallery.edit();$("message").focus();
+};
 $("discard").onclick=()=>{if(sessionStorage.game)select({game:sessionStorage.game,kind:"saved"});else start(null)};
 $("send").onclick=submit;$("test").onclick=()=>run("playtest");
 $("visualTest").onclick=()=>run("playtest",true);
@@ -324,7 +332,10 @@ async function openAISettings(){
 window.addEventListener("hashchange",()=>{if(location.hash==="#ai")openAISettings()});
 $("provider").onchange=()=>{$("secret").value="";aiFields()};
 $("aiClose").onclick=()=>$("ai").close();
-$("ai").onclose=()=>{$("secret").value="";if(location.hash==="#ai")window.history.replaceState(null,"",location.pathname)};
+$("ai").onclose=()=>{
+  $("secret").value="";
+  if(location.hash==="#ai")window.history.replaceState(null,"",location.pathname+(document.body.classList.contains("home")?"":"#studio"));
+};
 async function configureAI(op){
   const config={provider:$("provider").value,chat:$("chatModel").value,code:$("codeModel").value,
     reserve:$("provider").value==="codex"?$("reserve").valueAsNumber:aiConfig.reserve,
@@ -373,8 +384,8 @@ async function init(){
       }
       sessionStorage.account=data.creator;
     }
-    $("monitor").hidden=!(admin&&data.monitor);
-    $("creator").textContent=data.creator+" ▾";
+    if(admin&&data.monitor)$("monitor").dataset.allowed="1";
+    $("accountName").textContent=data.creator;
     $("identityHelp").textContent="本机创作者编号 "+data.creatorId+"，身份保存在当前浏览器。恢复旧身份时，在 AGE 目录执行 Web.cmd --recover 旧编号（macOS 源码使用 python3 agent/webstudio.py --recover 旧编号）。输入恢复码后，旧浏览器身份失效，当前页面会刷新。";
     $("openTranscripts").hidden=!(admin&&data.archive);
     if(shared){
@@ -385,8 +396,21 @@ async function init(){
     $("message").title=$("privacyText").textContent;
     player=new Player($("game"),abi,"/vm.js",status);
     aiConfig=data.ai;
+    if(location.hash==="#studio"||sessionStorage.ageTask){
+      gallery.edit(false);
+      await restoreEditor();
+    }else gallery.open(false);
+  }catch(e){
+    delete sessionStorage.ageTask;
+    if(player&&!pkg)start(null);
+    if(!player)$("hallInfo").textContent=e.message;
+    toast(e.message);
+  }
+  finally{if(player&&!$("message").disabled){lock(false);updateActions()}else $("working").hidden=true}
+}
+async function restoreEditor(){
     const saved=library.filter(x=>x.kind==="saved");
-    const item=saved.find(x=>x.game===sessionStorage.game)||saved.find(x=>x.game==="star-candy")||saved[0];
+    const item=saved.find(x=>x.game===sessionStorage.game);
     const stored=library.find(i=>i.kind==="concept"&&i.token===sessionStorage.concept)
       ||library.find(i=>i.kind==="draft"&&i.token===sessionStorage.draft);
     if(stored&&!sessionStorage.ageTask){
@@ -400,14 +424,18 @@ async function init(){
       else if(result.report)say("试玩报告",result.reply,false);
       else if(result.reply)toast(result.reply);
     }
-  }catch(e){
-    delete sessionStorage.ageTask;
-    if(player&&!pkg)start(null);
-    toast(e.message);
-  }
-  finally{if(!$("message").disabled){lock(false);updateActions()}else $("working").hidden=true}
 }
-init().then(()=>{
+$("leaveHall").onclick=async()=>{
+  if(busy)return;
+  gallery.edit();
+  if(editorReady)return;
+  lock(true);
+  try{await restoreEditor()}
+  catch(e){start(null);toast(e.message)}
+  finally{lock(false);updateActions()}
+};
+window.addEventListener("DOMContentLoaded",async()=>{
+  await init();
   if(location.hash==="#ai")openAISettings();
   if(location.hash==="#monitor"&&!$("monitor").hidden){
     if($("monitor").onclick)$("monitor").click();

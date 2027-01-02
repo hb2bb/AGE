@@ -1,5 +1,6 @@
 """Shared AGE instance behind a local HTTPS authentication proxy."""
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -88,7 +89,9 @@ def main():
         for service in {"deepseek",args.provider}:
             provider.credential(provider.load(),service=service)
         age.check(shutil.which(age.GODOT),"未找到 Godot，请设置 AGE_GODOT。")
-        with webstudio.Studio(args.port,gateway) as server:
+        catalog=age.ROOT/"web/showcase.json"
+        examples=json.loads(catalog.read_text("utf-8")) if catalog.is_file() else {}
+        with webstudio.Studio(args.port,gateway,examples) as server:
             server.recover_pending()
             print(f"AGE {server.origin} via 127.0.0.1:{server.server_port}",flush=True)
             server.serve_forever()

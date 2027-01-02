@@ -142,37 +142,109 @@ h3{font-size:14px;color:#c7b3fa;margin:12px 0 4px}
 /* Shared arcade */
 #hall{color:#a4efd9;background:#6ce0bc0c}
 #hall:hover{background:#6ce0bc20}
-#arcade{width:min(940px,94vw);max-height:90dvh;overflow:hidden}
-#arcade[open],#cabinet[open]{display:flex;flex-direction:column}
-#creator{font-size:12px;color:var(--mint);margin-left:14px;border-radius:6px;padding:2px 8px;background:#60dbb618}
-.hallBar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 10px}
-#findGame{font:inherit;font-size:14px;padding:8px 13px;border:1px solid #42424c;border-radius:9px;background:#101015;color:var(--text);width:230px}
-#findGame:focus{outline:1px solid var(--lav)}
-#hallInfo,.empty{color:#acabba;font-size:13px;line-height:1.6}
-#cards{margin-top:15px;display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:2px}
-.hallCard{display:flex;gap:13px;justify-content:flex-start;text-align:left;min-height:105px;background:#24242e;border:1px solid #363643;border-radius:13px;padding:12px}
-.hallCard:enabled:hover{background:#2e2a3b;border-color:#a086dd}
-.hallCard:disabled{opacity:.85}
-.hallCard:disabled small{color:#ffbc94}
-.hallCard i{color:var(--lav);width:15px}
-.hallCard svg{width:100%;height:100%}
-.badge{flex:none;width:72px;height:78px;border-radius:8px;image-rendering:pixelated;object-fit:cover;cursor:inherit;touch-action:auto}
-.cardBody{min-width:0;flex:1}
-.cardBody>*{display:block;font-size:12px;line-height:1.7;color:#a9a8bd;overflow:hidden;text-overflow:ellipsis}
-.cardBody small{color:#86dec9}
-.cardBody strong{font-size:16px;font-weight:600;margin:3px 0;color:#f3f2ff}
-.empty,.nextPage{grid-column:1/-1}
+#cabinet[open]{display:flex;flex-direction:column}
 #cabinet{width:min(500px,95vw);padding:12px 17px;overflow:hidden;max-height:97dvh}
 #cabinet .title{gap:6px}
 #playTitle{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cabinetScreen{position:relative;margin:10px auto 0;aspect-ratio:9/16;width:min(100%,calc((95dvh - 145px)*.5625));background:#101015;border-radius:10px;overflow:hidden}
 #publicCover{position:absolute;inset:0;background:#100e22ee;white-space:pre-wrap;overflow-wrap:anywhere;padding:18px}
 #playHint{font-size:13px;color:#bcbcca;margin:10px 4px 0;max-height:65px;overflow-y:auto;overflow-wrap:anywhere}
-@media(max-width:960px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}.mast{gap:6px}.mast .brand span{display:none}}
-@media(max-width:780px){#hall{padding:0 8px}#hall span{display:none}#name{max-width:24vw}.hallBar{flex-wrap:wrap}#findGame{width:100%}#draftMark{padding:2px 4px}}
-@media(max-width:620px){#cards{grid-template-columns:1fr}.hallCard{min-height:88px}.badge{height:66px}#arcade{padding:15px}.hallBar{margin-top:12px}}
+@media(max-width:960px){.mast{gap:6px}.mast .brand span{display:none}}
+@media(max-width:780px){#hall{padding:0 8px}#hall span{display:none}#name{max-width:24vw}#draftMark{padding:2px 4px}}
 @media(max-width:420px){.mast .brand{display:none}#switch{padding:0 3px}#new{padding:0 8px}#name{max-width:22vw}.mast{padding:0 7px;gap:3px}}
 #identity{font-size:13px;color:#bbbaca;overflow-y:auto;max-height:34dvh;overflow-wrap:anywhere}
 #identity input{width:min(190px,60%);height:36px;background:#101015;border:1px solid #42424c;border-radius:8px;color:var(--text);padding:0 11px}
 #identity button{height:36px}
-#creator:hover{background:#60dbb626}
+
+/* Game gallery */
+body.home{--inset:max(5vw,calc((100vw - 1450px) / 2));overflow-y:auto;height:auto;min-height:100dvh;background:#101015}
+body:not(.home) :is(#arcade,#creator,#leaveHall,#monitor),.home :is(main,#switch,#draftMark,#hall,.separator){display:none}
+.home .mast{padding:0 var(--inset);height:74px;position:sticky;top:0;gap:10px;z-index:4;background:#141419f7;backdrop-filter:blur(14px);border-color:#ffffff10}
+.home .mast .brand{display:flex;gap:5px;font-size:22px}
+.home .mast .brand b,.home .mast .brand span{display:block}
+.home .mast .brand img{width:37px;height:37px;margin-right:6px}
+.home .mast .bare{font-size:14px;color:#c6c5d2;padding:0 12px;gap:8px}
+.home .mast .bare:hover{color:white}
+.home #new{border-radius:11px;height:40px;gap:8px;padding:0 18px;font-size:14px;background:#b8a0ff;box-shadow:inset 0 1px #ffffff40,0 3px 15px #8754ff18}
+.home #new:hover{background:#c6b3ff}
+.home #new i,.home #new svg{stroke-width:2.3;width:18px}
+#creator{background:linear-gradient(145deg,#79ead5,#5ac2b4);border:2px solid #baffef66;width:36px;height:36px;border-radius:50%;margin-left:10px}
+#creator span{width:4px;height:4px;background:#162b36;box-shadow:8px 0 #162b36,-4px -9px #162b36,12px -9px #162b36,0 8px #162b36,4px 8px #162b36,8px 8px #162b36;transform:translate(-4px,-1px)}
+#creator:hover{border-color:white}
+#identity{position:fixed;right:var(--inset);top:70px;z-index:5;width:min(355px,92vw);background:#24242d;padding:20px;border:1px solid #ffffff25;box-shadow:0 14px 46px #0008;border-radius:14px;max-height:75dvh}
+#identity strong{font-size:16px;color:white}
+#arcade{padding:34px var(--inset) 60px}
+.hallHeading,.hallBar,#genres,.search,.cardMeta{display:flex;align-items:center}
+.hallHeading{gap:13px}
+#arcadeTitle{font-size:29px;line-height:1.35;letter-spacing:.5px;margin:0;font-weight:700}
+#hallInfo{color:#a19fac;font-size:14px;align-self:center;margin-top:6px}
+.search{padding:0 14px;gap:10px;color:#9796a6;width:clamp(250px,22vw,340px);background:#1d1d25;border-radius:12px;border:1px solid #ffffff12}
+.search:focus-within{border-color:var(--lav)}
+.search i,.search svg{width:17px;height:17px}
+#findGame{width:100%;min-width:0;height:40px;font:inherit;color:white;font-size:14px;background:none;outline:none;border:none}
+#findGame::placeholder{color:#9594a3}
+.hallBar{justify-content:space-between;margin:24px 0;gap:10px}
+#genres{gap:9px;overflow:auto;scrollbar-width:none}
+#genres button,#journal{font-size:14px;line-height:1;height:35px;color:#b6b5c1;flex:none}
+#genres button{padding:0 19px;background:#202028;border-radius:22px}
+#genres button:hover{background:#302e3b;color:white}
+#genres .active{background:#eeeafc;color:#1a1824;font-weight:600}
+#journal{padding:0 9px;gap:7px}
+#journal.active{color:var(--lav);background:#b397ff15}
+#journal svg,#journal i{width:17px;height:17px}
+#cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px 21px}
+.hallCard{display:block;width:100%;text-align:left;border-radius:16px;transition:transform .18s}
+.hallCard:enabled:hover{background:transparent;transform:translateY(-3px)}
+.poster{position:relative;overflow:hidden;border-radius:16px;aspect-ratio:16/9;background:#242231;box-shadow:0 5px 16px #0002}
+.poster:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff13;pointer-events:none}
+.poster canvas{display:block;width:100%;height:100%;pointer-events:none;transition:transform .3s}
+.hallCard:hover canvas{transform:scale(1.045)}
+.playDisc{position:absolute;bottom:12px;right:12px;background:#0e0e1bab;border:1px solid #ffffff38;width:35px;height:35px;display:grid;place-items:center;backdrop-filter:blur(9px);border-radius:50%;transition:background .2s}
+.playDisc i,.playDisc svg{width:15px;height:15px;fill:white;color:white;transform:translateX(.5px)}
+.hallCard:is(:hover,:focus-visible) .playDisc{background:var(--lav)}
+.hallCard:is(:hover,:focus-visible) .playDisc svg{fill:#181327;color:#181327}
+.cardBody{padding:12px 3px 0}
+.cardBody strong,.cardMeta span{display:block;overflow:hidden;text-overflow:ellipsis}
+.cardBody strong{font-size:17px;line-height:1.4;font-weight:600;color:#f5f4fc}
+.cardMeta,.cardBody time{color:#9897a9;font-size:13px;gap:6px;line-height:1.55;margin-top:6px}
+.cardMeta i,.cardMeta svg{width:15px;height:15px}
+.genre{margin-left:auto;background:#ffffff0b;color:#aaa9b9;padding:1px 8px;font-size:12px;border-radius:6px}
+#cards .empty,.nextPage{grid-column:1/-1;justify-self:center}
+#cards .empty{padding:8vh 0;display:grid;justify-items:center;gap:15px;color:#b5b4c4}
+.empty i,.empty svg{width:42px;height:42px;color:var(--lav)}
+@media(min-width:1580px){#cards{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:1100px){#cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:880px){body.home{--inset:4vw}.home .mast .bare{padding:0 6px}.home .mast .bare span{display:none}#genres button{padding:0 14px}#cards{gap:23px 16px}}
+@media(max-width:720px){
+  .home .mast{height:60px;gap:5px}
+  .home .mast .brand{font-size:18px;gap:3px}
+  .home .mast .brand img{width:29px;height:29px;margin-right:1px}
+  .home #new{padding:0 11px;height:35px;font-size:13px;gap:4px}
+  #creator{margin-left:4px;width:31px;height:31px}
+  #identity{top:56px}
+  #arcade{padding-top:22px}
+  #arcadeTitle{font-size:23px}
+  #hallInfo{font-size:12px;margin-top:3px}
+  .hallHeading{gap:9px;flex-wrap:wrap}
+  .search{width:min(40vw,210px);gap:6px;padding:0 9px}
+  #findGame{height:34px;font-size:13px}
+  .hallBar{margin:18px 0;gap:5px}
+  #genres{gap:4px;flex:1}
+  #genres button{padding:0 10px}
+  #genres button,#journal{height:32px;font-size:13px}
+  #journal{font-size:0;gap:0}
+  #journal i,#journal svg{height:20px;width:20px}
+  #cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:21px 12px}
+  .poster{border-radius:12px}
+  .playDisc{height:27px;width:27px;bottom:7px;right:7px}
+  .playDisc i,.playDisc svg{height:12px;width:12px}
+  .cardBody{padding:9px 1px 0}
+  .cardBody strong{font-size:15px}
+  .cardMeta,.cardBody time{font-size:11px;margin-top:4px;gap:4px}
+  .genre{font-size:10px;padding:1px 5px}
+}
+@media(max-width:510px){.home .mast .brand span{display:none}.home .mast .bare{padding:0 4px}.home .mast{gap:3px}}
+@media(max-width:410px){#genres button{padding:0 7px}#journal{padding:0 3px}}
+@media(max-width:380px){.home .mast .brand b{display:none}.search{width:36vw}.home .mast .bare{padding:0 3px}#genres button{padding:0 6px;font-size:12px}}
+@media(max-width:345px){#genres button{padding:0 4px}#genres{gap:2px}}
+@media(prefers-reduced-motion:reduce){.hallCard,.poster canvas{transition:none}}
