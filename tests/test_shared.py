@@ -27,6 +27,17 @@ class SharedTest(unittest.TestCase):
         self.key="a"*64
         self.start()
 
+    def test_openai_only_deployment_starts_without_deepseek(self):
+        args=["agent.shared","--origin",self.origin,"--admin","owner","--provider","openai",
+              "--data",str(age.OUT.parent/"second"),"--port","0"]
+        with patch.dict(os.environ,AGE_PROXY_SECRET=self.key,OPENAI_API_KEY="sk-"+"a"*20), \
+                patch.object(shared.sys,"argv",args),patch.object(shared.os,"umask"), \
+                patch.object(webstudio.Studio,"serve_forever") as serve:
+            os.environ.pop("DEEPSEEK_API_KEY",None)
+            shared.main()
+            serve.assert_called_once()
+            self.assertEqual(provider.load()["provider"],"openai")
+
     def start(self):
         gateway=shared.Gateway(self.origin,"owner",self.key)
         self.server=self.enterContext(webstudio.Studio(0,gateway))

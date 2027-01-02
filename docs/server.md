@@ -4,7 +4,7 @@
 
 ## 运行条件
 
-以下示例适合 Linux 单机、小范围邀请使用，假设已具备专用域名及 HTTPS 证书，安装 Python 3.12、venv、Godot 4.8 标准版、systemd、Nginx、htpasswd 和 unzip。Godot 可执行文件路径示例为 /usr/local/bin/godot。需要能访问模型服务。默认使用 DeepSeek 审核与创作，选 OpenAI 创作时仍需 DeepSeek 审核。用专用密钥，事先设置供应商预算及网关限流。部署包附带 9 款「AGE 精选」只读游戏，供新站点直接试玩。新发布的游戏排在精选之前。示例不会写入个人项目或生成历史。包内不含运行时、API 密钥、私有草稿或用户记录。
+以下示例适合 Linux 单机、小范围邀请使用，假设已具备专用域名及 HTTPS 证书，安装 Python 3.12、venv、Godot 4.8 标准版、systemd、Nginx、htpasswd 和 unzip。Godot 可执行文件路径示例为 /usr/local/bin/godot。需要能访问模型服务。话题审核使用 OpenAI GPT-6 Luna（`gpt-6-luna`）。选择 OpenAI 创作时，仅需一个有权调用 Luna 和创作模型的 `OPENAI_API_KEY`。选择 DeepSeek 创作时还要设置 `DEEPSEEK_API_KEY`。用专用密钥，事先设置供应商预算及网关限流。部署包附带 9 款「AGE 精选」只读游戏，供新站点直接试玩。新发布的游戏排在精选之前。示例不会写入个人项目或生成历史。包内不含运行时、API 密钥、私有草稿或用户记录。
 
 ## 首次安装
 
@@ -26,10 +26,10 @@ test -d /opt/age/.godot/imported
 chmod -R a+rX /opt/age
 ```
 
-把下一条命令的域名替换为浏览器实际访问的 HTTPS 地址，末尾不带斜杠。首次配置工具会交互读取密钥，生成随机代理凭据并写入 /etc/age/server.env 和 /etc/age/proxy-secret.conf。需要 OpenAI 创作时追加 `--provider openai`。自定义 Godot 路径可加 `--godot /绝对路径`，同时调整上面的导入命令。
+把下一条命令的域名替换为浏览器实际访问的 HTTPS 地址，末尾不带斜杠。首次配置工具会交互读取密钥，生成随机代理凭据并写入 /etc/age/server.env 和 /etc/age/proxy-secret.conf。下方示例使用 OpenAI 创作和审核。需要 DeepSeek 创作时改用 `--provider deepseek`，这也是省略参数时的默认创作服务。自定义 Godot 路径可加 `--godot /绝对路径`，同时调整上面的导入命令。
 
 ```sh
-python3.12 deploy/configure.py https://games.example.com --admin operator
+python3.12 deploy/configure.py https://games.example.com --admin operator --provider openai
 umask 027
 htpasswd -Bc /etc/age/users operator
 htpasswd -B /etc/age/users alice
@@ -42,7 +42,7 @@ systemctl enable --now age
 systemctl status age
 ```
 
-每人一个账号。仅新建密码文件时使用 -c，后续添加账号或改密码使用 `htpasswd -B /etc/age/users 用户名`。账号只能包含英文字母、数字、下划线、短横线和点，最长 48 字符，区分大小写。禁止将旧账号名分配给新用户。首次启动已预留 operator 管理员，服务拒绝使用其他管理员接管同一目录。密钥更换后编辑服务器环境文件并重启 age。
+每人一个账号。仅新建密码文件时使用 -c，后续添加账号或改密码使用 `htpasswd -B /etc/age/users 用户名`。账号只能包含英文字母、数字、下划线、短横线和点，最长 48 字符，区分大小写。禁止将旧账号名分配给新用户。首次启动已预留 operator 管理员，服务拒绝使用其他管理员接管同一目录。从旧版升级时，先检查 `/etc/age/server.env` 中的 `OPENAI_API_KEY` 是否有 Luna 的 Responses 调用权限。保留原有 `AGE_PROVIDER` 可继续使用现有创作服务。只有 `AGE_PROVIDER=deepseek` 时才需要 DeepSeek 密钥。更新部署包和环境文件后用 `systemctl restart age` 重启。
 
 ## 连接现有网关
 

@@ -393,21 +393,27 @@ def expand_view_colors(code):
     return re.sub(r"""(["'])#([0-9a-fA-F]{3,4})\1""",expand,code)
 
 
-def responses(key,policy,payload,limit,timeout):
-    schema=json.loads(Path(__file__).with_name("chat_schema.json").read_text("utf-8"))
-    body=dict(model=OPENAI_MODEL,store=False,instructions=policy,
-              input=json.dumps(payload,ensure_ascii=False,allow_nan=False),
-              text=dict(format=dict(type="json_schema",name="age_reply",strict=True,schema=schema)),
-              reasoning=dict(effort=OPENAI_EFFORT),max_output_tokens=limit)
+def structured_response(key,policy,text,limit,timeout,*,model,effort,name,schema):
+    body=dict(model=model,store=False,instructions=policy,input=text,
+              text=dict(format=dict(type="json_schema",name=name,strict=True,schema=schema)),
+              reasoning=dict(effort=effort),max_output_tokens=limit)
     data=request(key,body,timeout,openai=True)
     try:
         if data["status"]!="completed":
             raise RequestError("OpenAI 输出未完成，请拆分需求后重试。")
-        texts=[part["text"] for item in data["output"] if item["type"]=="message"
-               for part in item["content"] if part["type"]=="output_text"]
-        if len(texts)!=1:
+        parts=[part for item in data["output"] if item["type"]=="message" for part in item["content"]]
+        if len(parts)!=1 or parts[0]["type"]!="output_text":
             raise ValueError()
-        obj=json.loads(texts[0])
+        return json.loads(parts[0]["text"]),data
+    except (TypeError,ValueError,KeyError,RecursionError):
+        raise RequestError("OpenAI 未返回有效的结构化结果。") from None
+
+
+def responses(key,policy,payload,limit,timeout):
+    schema=json.loads(Path(__file__).with_name("chat_schema.json").read_text("utf-8"))
+    obj,data=structured_response(key,policy,json.dumps(payload,ensure_ascii=False,allow_nan=False),
+                                 limit,timeout,model=OPENAI_MODEL,effort=OPENAI_EFFORT,name="age_reply",schema=schema)
+    try:
         if (not isinstance(obj,dict) or set(obj)!={"reply","patch"} or
                 not all(isinstance(v,str) and key not in v for v in obj.values())):
             raise ValueError()

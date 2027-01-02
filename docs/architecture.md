@@ -10,7 +10,7 @@ agent/monitor.py 使用同一工作区数据库。visits 只记录已成功加�
 
 网页版通过 agent/transcript.py 记录工作台受理的对话。创作者身份来自服务端，讨论、草稿、项目与浏览器会话作为同一身份内的关联依据。消息在任务开始前记录，程序生成和修复返回的结构化修改在验证前归档。完整工程在转换为播放器数据前取得，按文件保存脱敏压缩快照，相同内容去重。成功回复和工程快照与大厅发布共用数据库事务。失败只保留提示和已返回的阶段内容。管理员读取存档的三个接口单独校验权限，不将存档送入创作上下文、监控日报或播放器。
 
-网页在讨论、生成、修改前由 agent/topic.py 向 DeepSeek 发起独立分类。只接受明确的布尔放行，失败或拒绝时不进入创作。历史从所属方案、草稿或项目读取，试玩报告按身份与版本匹配。新增检查见 tests/test_hall.py 和 web/smoke.cjs。
+网页在讨论、生成、修改前由 agent/topic.py 使用 OpenAI Responses API 调用 GPT-6 Luna（`gpt-6-luna`）独立分类，使用 OpenAI 直连凭据，创作模型选择不影响审核。只接受明确的布尔放行，失败或拒绝时不进入创作。历史从所属方案、草稿或项目读取，试玩报告按身份与版本匹配。新增检查见 tests/test_hall.py 和 web/smoke.cjs。
 
 agent/provider.py 在一次创作请求的整个生命周期内固定模型供应商。Codex 本机登录可在每次调用前用 app-server 查询订阅额度，启用保留比例后若查询失败或触线则停止。Codex API 模式通过临时 CODEX_HOME 和子进程 CODEX_API_KEY 隔离认证，不更新 CLI 登录。OpenAI 直连以 store=false 调用 Responses API，按 chat_schema.json 解析结果，独立保存密钥。DeepSeek 模式直接向官方 HTTPS 接口发送系统指令和 JSON 资料，不依赖 CLI，不自动回退。模型返回的 reply 和 patch 经过结构检查，再进入已有创作、验证和保存路径。服务凭据与游戏目录隔离，前端只读取公开状态。话题审核、讨论、开发、查询订阅额度和测试连接才请求在线服务。
 

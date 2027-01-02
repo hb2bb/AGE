@@ -86,7 +86,7 @@ def main():
     try:
         gateway=Gateway(args.origin,args.admin,os.environ.pop("AGE_PROXY_SECRET",""))
         configure(args.data,args.provider)
-        for service in {"deepseek",args.provider}:
+        for service in {"openai",args.provider}:
             provider.credential(provider.load(),service=service)
         age.check(shutil.which(age.GODOT),"未找到 Godot，请设置 AGE_GODOT。")
         catalog=age.ROOT/"web/showcase.json"
