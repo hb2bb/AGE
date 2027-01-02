@@ -36,7 +36,11 @@ document.querySelectorAll("[data-icon]").forEach(i=>i.replaceWith(icon(i.dataset
 async function api(op,data={}){
   const res=await fetch(document.body.dataset.api||"/api",{method:"POST",headers:{"Content-Type":"application/json","X-Age":"studio"},body:JSON.stringify({...data,op})});
   const body=await res.json();
-  if(body.error||!res.ok)throw Object.assign(Error(body.error||"服务未响应"),{status:res.status});
+  if(body.error||!res.ok){
+    const internal=body.kind==="creation"||/代码未通过验证|试玩中断|_quickjs|JSException|SyntaxError:|ReferenceError:|TypeError:|AGE_JS |unexpected token in expression|reply 和 patch JSON/.test(body.error||"");
+    const message=internal?"这次没能完成制作，原有内容已保留。请稍后重试。":body.error||"服务未响应";
+    throw Object.assign(Error(message),{status:res.status,internal});
+  }
   return body;
 }
-const stages={queued:"已记录需求，正在排队",review:"正在处理",start:"正在处理",discuss:"正在整理创意",generate:"正在编写游戏",simulation:"正在实现玩法和回放",cover:"正在绘制专属封面",presentation:"正在制作美术、动画、音效和封面",repair:"正在修复验证问题",test:"正在进行多组试玩",validate:"正在验证游戏与回放"};
+const stages={queued:"已记录需求，正在排队",review:"正在处理",start:"正在处理",discuss:"正在整理创意",generate:"正在编写游戏",simulation:"正在实现玩法和回放",cover:"正在绘制专属封面",presentation:"正在制作美术、动画、音效和封面",repair:"正在调整游戏",test:"正在进行多组试玩",validate:"正在验证游戏与回放"};

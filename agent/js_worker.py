@@ -133,7 +133,19 @@ def vm(js,host,entry,seconds=.08,*,base=BASE):
     ctx.set_max_stack_size(512*1024)
     ctx.set_memory_limit(32*1024*1024)
     ctx.set_time_limit(seconds)
-    ctx.eval(base+host+"\n"+js)
+    prefix=base+host+"\n"
+    try:
+        ctx.eval(prefix+js)
+    except quickjs.JSException as exc:
+        # QuickJS counts our private host prelude in <input> line numbers.
+        message=str(exc)
+        pos=re.search(r"<input>:(\d+)(?::(\d+))?",message)
+        if not pos or not message.startswith("SyntaxError:"):
+            raise
+        group={"__call":"simulation","__bot":"test","__assets":"art",
+               "__paint":"view","__poster":"cover"}.get(entry,"script")
+        line=max(1,int(pos[1])-prefix.count("\n"))
+        raise ValueError(f"AGE_JS {group} {line}:{pos[2] or 1} {message.splitlines()[0][:160]}") from None
     fn=ctx.get(entry)
     def call(payload):
         out=fn(dump(payload))

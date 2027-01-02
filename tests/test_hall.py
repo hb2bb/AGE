@@ -173,6 +173,54 @@ class HallTest(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 self.call(self.b,op,id=thread["id"],uid=self.a,admin=True)
 
+    def test_quickjs_repair_preserves_phase_and_is_invisible_to_creator(self):
+        calls=[]
+        def generate(payload,**kwargs):
+            calls.append(payload)
+            text,fields=respond(payload)
+            if len(calls)==1:
+                fields["modules"]={"simulation":{"motion":"function broken(){\nlet n = }"}}
+            elif len(calls)==2:
+                fields={"modules":{"simulation":{"motion":"function broken(){\nlet n = "}}}
+            elif len(calls)==3:
+                fields={"modules":{"simulation":{"motion":"function fixed(){return 1}"}}}
+            elif len(calls)==4:
+                fields["view"]="function draw(){\n const x= }"
+            return text,fields
+        self.ask.side_effect=generate
+        result=self.run_job(self.b,"generate",message="做一个靠回声探索遗迹的游戏")
+        self.assertIn("data",result,result.get("error"))
+        self.assertEqual([c["phase"] for c in calls],["simulation"]*3+["presentation"]*2)
+        self.assertIn("simulation/motion 第2行",calls[1]["repair"])
+        self.assertIn("let n = }",calls[1]["repair"])
+        self.assertIn("重新写完整",calls[2]["repair"])
+        self.assertNotIn("repair",calls[3])
+        self.assertIn("view 第2行",calls[4]["repair"])
+        self.assertEqual(calls[3]["playtest"],calls[4]["playtest"])
+        self.assertNotIn("SyntaxError",json.dumps(result))
+        self.review.assert_called_once()
+        self.assertEqual(len(self.call(self.a,"hall")["items"]),1)
+
+    def test_exhausted_syntax_repairs_keep_draft_and_private_diagnostics(self):
+        first=self.run_job(self.b,"generate",message="回声探索")["data"]
+        token=first["draft"]
+        path=webstudio.workspace.record(age,"drafts",token)
+        before=path.read_bytes()
+        self.ask.reset_mock()
+        self.ask.side_effect=lambda *a,**kw: ("工作中",{"simulation":"function update(){ const echo= }"})
+        pkg=first["pkg"]
+        result=self.run_job(self.b,"author",game=pkg["game"]["id"],draft=token,
+                            revision=pkg["revision"],message="增加回声范围")
+        self.assertEqual(self.ask.call_count,4)
+        self.assertEqual(result.get("kind"),"creation")
+        self.assertIn("原有内容已保留",result["error"])
+        self.assertNotIn("SyntaxError",json.dumps(result))
+        self.assertEqual(before,path.read_bytes())
+        thread,=self.call(self.a,"conversations")["items"]
+        failed=self.call(self.a,"conversation",id=thread["id"])["items"][-1]
+        self.assertIn("SyntaxError",failed["reply"])
+        self.assertEqual(failed["status"],"failed")
+
     def test_failed_code_and_repair_survive_without_publication(self):
         fake="sk-"+"fake"*8
         def bad(payload,**kwargs):

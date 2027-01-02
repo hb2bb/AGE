@@ -368,7 +368,7 @@ func _process(_delta):
 			last_elapsed=elapsed
 			var stage_file="res://build/dialogs/"+ticket+".stage"
 			var stage=FileAccess.get_file_as_string(stage_file) if FileAccess.file_exists(stage_file) else ""
-			var label={"simulation":"正在编写玩法与测试","test":"正在无渲染试玩并核对回放","presentation":"正在制作美术、动画与音效","generate":"AI 正在生成修改","repair":"AI 正在修复验证问题","validate":"正在验证资源、绘图与回放"}.get(stage,"正在处理请求")
+			var label={"simulation":"正在编写玩法与测试","test":"正在无渲染试玩并核对回放","presentation":"正在制作美术、动画与音效","generate":"AI 正在生成修改","repair":"正在调整游戏","validate":"正在验证资源、绘图与回放"}.get(stage,"正在处理请求")
 			status="%s    ·    %02d:%02d"%[label,int(elapsed/60),elapsed%60]
 			queue_redraw()
 		if elapsed>=2 and not OS.is_process_running(proc) and not FileAccess.file_exists(path):

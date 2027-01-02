@@ -150,24 +150,28 @@ class Player {
     const {game}=pkg;
     this.sprites=new Map(Object.entries(game.media.sprites).map(([k,img])=>[k,{frames:sheet(img),speed:img.frameMs}]));
     const worker=this.worker=new Worker(this.url);
-    const fail=reason=>{if(this.worker!==worker)return;this.error=reason;this.stop();this.change()};
-    worker.onerror=ev=>fail(ev.message||"无法启动游戏，请刷新后重试。");
+    const fail=()=>{
+      if(this.worker!==worker)return;
+      this.error="游戏暂时无法运行，请重新打开试玩。";
+      this.stop();this.change();
+    };
+    worker.onerror=fail;
     worker.onmessage=({data})=>{
       if(this.worker!==worker)return;
-      if(data.error)return fail(data.error);
+      if(data.error)return fail();
       clearTimeout(this.guard);
       const first=!this.ready;
       try{
         this.summary=data.summary;this.ms=data.time;this.result=data.result;
         paint(this.ctx,data.commands,this.sprites,this.ms);this.sound(data.events);
-      }catch(e){return fail(e.message)}
+      }catch{return fail()}
       this.busy=false;this.ready=true;
       if(first)this.clock=performance.now();
       if(this.result||(this.replay&&this.ms>=pkg.replay.until))this.running=false;
       this.change();
       if(this.running)this.schedule();
     };
-    this.guard=setTimeout(()=>fail("启动超时"),8000);
+    this.guard=setTimeout(fail,8000);
     const {simulation,config,view}=game;
     worker.postMessage({game:{simulation,config,view},abi:this.abi});
     this.change();

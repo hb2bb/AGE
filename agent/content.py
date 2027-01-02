@@ -196,6 +196,36 @@ field 可以是 simulation、view、art、cover 或已有模块路径如 simulat
 同一字段不可同时整体提交和局部替换。未修改的内容省略，其他字段仍整体提交。修改后保持操作、视觉、资源与回放一致。"""
 
 
+class CreationFailure(ValueError):
+    """Internal validation details are kept in the operator's archive."""
+
+
+def repair_feedback(fields,exc,repeated):
+    detail=str(exc)[:700]
+    match=re.search(r"AGE_JS (simulation|test|view|art) (\d+):(\d+) (SyntaxError:[^\n]*)",detail)
+    if not match:
+        return detail
+    group,line,col,reason=match.groups()
+    line,col=int(line),int(col)
+    # The worker sees sorted modules joined with a line containing a semicolon.
+    parts=[(f"{g}/{k}",code) for g,k,code in scripts(fields) if group==g]
+    if group!="test":
+        parts.append((group,fields[group]))
+    for path,code in parts:
+        lines=code.split("\n")
+        if line<=len(lines)+1:
+            line=min(line,len(lines))
+            snippet=lines[line-1][max(0,col-130):col+120]
+            previous=lines[line-2][-130:] if line>1 else ""
+            mode=("上次修复没有解决错误，重新写完整的出错脚本并保留原功能。"
+                  if repeated else "仅修复出错脚本，检查相邻表达式、引号和括号，尤其检查末尾截断。")
+            return (f"{path} 第{line}行第{col}列 {reason[:160]}\n"
+                    f"上行末尾 {previous}\n出错位置附近 {snippet}\n{mode}"
+                    "不要删减功能、更改测试预期或输出诊断信息给玩家。")
+        line-=len(lines)+1
+    return detail
+
+
 def apply_changes(source,patch):
     require(isinstance(patch,dict) and set(patch)<={"title","controls","palette","config",*SOURCES,"replay","edits","modules"},"只允许项目字段")
     changed=deepcopy({**source,**patch})
@@ -331,20 +361,24 @@ def author(age,req,ask,progress=None):
     if req.get("staged") and payload.get("complete"):
         payload["phase"]="simulation"
     deadline=time.monotonic()+AUTHOR_DEADLINE
-    for attempt in range(2):
+    repairs=0
+    phase_repairs=0
+    while True:
         remaining=int(deadline-time.monotonic())
         if remaining<30:
-            raise ValueError("本轮已到等待上限，未写入项目。请分次修改后重试。")
-        notify("repair" if attempt else payload.get("phase","generate"))
+            raise CreationFailure("本轮已到等待上限，未写入项目。")
+        notify("repair" if phase_repairs else payload.get("phase","generate"))
         try:
-            reply,patch=ask(payload,author=True,timeout=min(AUTHOR_SECONDS,remaining))
+            reply,patch=ask(dict(payload,source=fields),author=True,timeout=min(AUTHOR_SECONDS,remaining))
             if not patch:
-                require(not attempt,"未返回修复内容。")
+                require(not phase_repairs,"未返回修复内容。")
                 require(not payload.get("complete"),"需要完整项目代码和资源，请按创意生成可玩的游戏。")
                 return dict(reply=reply)
             staged_logic=payload.get("phase")=="simulation"
             if not staged_logic:
                 notify("validate")
+            if payload.get("phase")=="presentation" and isinstance(patch.get("modules"),dict) and isinstance(fields.get("modules"),dict):
+                patch=dict(patch,modules={**fields["modules"],**patch["modules"]})
             fields=apply_changes(fields,patch)
             if staged_logic and not {"view","art"}<=fields.keys():
                 notify("test")
@@ -352,16 +386,10 @@ def author(age,req,ask,progress=None):
                 partial=dict(game=dict(logic,**META,id=name),replay=fields.get("replay"))
                 observed=age.qa.run(age,partial)["report"]
                 require(not observed["mismatches"],"无渲染回放未达预期，请检查逻辑或输入。"+" ".join(observed["mismatches"]))
-                payload.pop("phase")
-                notify("presentation")
-                remaining=int(deadline-time.monotonic())
-                require(remaining>=30,"本轮时间不足，未保存项目")
-                reply,patch=ask(dict(payload,phase="presentation",source=fields,playtest=observed),author=True,
-                                timeout=min(AUTHOR_SECONDS,remaining))
-                if isinstance(patch.get("modules"),dict) and isinstance(fields.get("modules"),dict):
-                    patch["modules"]={**fields["modules"],**patch["modules"]}
-                fields=apply_changes(fields,patch)
-            payload.pop("phase",None)
+                payload.pop("repair",None)
+                payload.update(phase="presentation",playtest=observed)
+                phase_repairs=0
+                continue
             if staged_logic:
                 notify("validate")
             game={k:v for k,v in fields.items() if k!="replay"}
@@ -373,9 +401,13 @@ def author(age,req,ask,progress=None):
                         "回放与无操作完全相同。请检查交互与测试输入，演示核心玩法。")
             break
         except (ValueError,TypeError,KeyError,RecursionError) as exc:
-            if attempt:
-                raise ValueError("代码未通过验证，未修改项目。"+str(exc)[:450]) from exc
-            payload.update(source=fields,repair=str(exc)[:700])
+            # One ordinary repair per phase. Syntax errors can require several
+            # passes (one parser failure can mask the next), bounded per job.
+            if repairs>=3 or (phase_repairs and "SyntaxError:" not in str(exc)):
+                raise CreationFailure("代码未通过验证，未修改项目。"+str(exc)[:450]) from exc
+            payload["repair"]=repair_feedback(fields,exc,phase_repairs>0)
+            repairs+=1
+            phase_repairs+=1
     if payload.get("complete"):
         ensure_cover(pkg,payload["brief"],ask,notify,deadline)
     memory=workspace.remember(memory,req,reply)

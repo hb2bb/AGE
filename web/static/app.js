@@ -187,7 +187,8 @@ async function run(op,visual=false){
       if(!$("message").value)$("message").value=msg;
     }
     delete sessionStorage.ageTask;
-    say("本地提示",e.message,false);
+    if(e.internal)toast(e.message);
+    else say("本地提示",e.message,false);
   }finally{lock(false);updateActions()}
 }
 function submit(){

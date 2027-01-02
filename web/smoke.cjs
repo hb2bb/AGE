@@ -172,6 +172,20 @@ async function holdAndDrag(page,selector){
     assert.equal(await other.locator('#message').evaluate(input=>{
       input.select();return input.selectionEnd-input.selectionStart;
     }),6);
+    // A stale server may still send a raw worker failure after polling.
+    await other.route('**/api',route=>{
+      const {op}=route.request().postDataJSON();
+      if(op==='generate')return route.fulfill({json:{id:"fixture"}});
+      if(op==='poll')return route.fulfill({json:{done:true,error:"试玩中断 _quickjs.JSException: SyntaxError: unexpected token in expression: '}'"}});
+      return route.continue();
+    });
+    await other.fill('#message','做一个靠回声探索遗迹的游戏');
+    await other.click('#apply');
+    await other.locator('#toast').filter({hasText:'原有内容已保留'}).waitFor();
+    assert.doesNotMatch(await other.innerText('body'),/SyntaxError|JSException|试玩中断|本地提示/);
+    assert.equal(await other.inputValue('#message'),'做一个靠回声探索遗迹的游戏');
+    assert.equal(await other.isEnabled('#apply'),true);
+    await other.unroute('**/api');
     assert.equal((await other.goto(origin+'/admin')).status(),403);
     await other.close();
     await page.click('#hall');

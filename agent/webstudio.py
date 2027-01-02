@@ -343,6 +343,7 @@ class Studio(ThreadingHTTPServer):
             with self.lock:
                 self.task["stage"]=stage
         blocked=False
+        diagnostic=None
         try:
             if req["op"]=="author":
                 # Reports are server output. Live HUD data contributes numeric state only.
@@ -358,13 +359,16 @@ class Studio(ThreadingHTTPServer):
             out=dict(data=data)
         except (ValueError,dialog.RequestError) as exc:
             blocked=isinstance(exc,topic.Rejected)
-            out=dict(error=str(exc)[:500])
+            diagnostic=str(exc)[:500]
+            out=dict(error=dialog.creator_error(exc))
+            if isinstance(exc,age.content.CreationFailure) or dialog.technical(diagnostic):
+                out["kind"]="creation"
         except Exception:
             out=dict(error="处理失败，请检查输入和服务运行环境，或从「我的游戏」恢复草稿。")
         if "error" in out:
             try:
                 if turn:
-                    turn.fail(out["error"],blocked)
+                    turn.fail(diagnostic or out["error"],blocked)
                 self.hall.failed(entry,blocked)
             except sqlite3.Error:
                 out=dict(error="生成记录写入失败，请检查服务存储空间。")
@@ -563,7 +567,7 @@ class Handler(BaseHTTPRequestHandler):
         except sqlite3.Error:
             self.respond(dict(error="暂时无法读写游戏大厅，请检查服务存储。"),code=503)
         except (ValueError,KeyError,TypeError,OSError,RecursionError,CookieError) as exc:
-            self.respond(dict(error=str(exc)[:280]),code=400)
+            self.respond(dict(error=dialog.creator_error(exc)[:280]),code=400)
 
 
 def main():
