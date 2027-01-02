@@ -1,7 +1,10 @@
 """Loopback-only browser workbench. The browser runs games in QuickJS WASM."""
 import argparse
+import base64
 from collections import deque
+import hashlib
 from http.cookies import CookieError, SimpleCookie
+import os
 import sqlite3
 import http.client
 import json
@@ -160,10 +163,17 @@ def _job(req,notify,turn=None):
 
 
 class Studio(ThreadingHTTPServer):
-    def __init__(self,port,gateway=None,examples=None):
+    def __init__(self,port,gateway=None,examples=None,host="127.0.0.1",allowed_hosts=None):
         self.examples=examples or {}
         self.gateway=gateway
+        self.allowed_hosts=allowed_hosts
         self.hall=hall.Hall(gateway)
+        admin_user=os.environ.get("AGE_ADMIN_USER","").strip()
+        admin_pass=os.environ.get("AGE_ADMIN_PASS","").strip()
+        self.admin_auth=(admin_user,admin_pass) if (admin_user and admin_pass and not gateway) else None
+        self.admin_cookie_name="age_admin_auth"
+        self.admin_token=(hashlib.sha256(f"age-admin-v1:{admin_user}:{admin_pass}:{self.hall.path}".encode()).hexdigest()
+                          if self.admin_auth else "")
         self.waiting=deque()
         self.lock=threading.Lock()
         self.task=None
@@ -174,8 +184,8 @@ class Studio(ThreadingHTTPServer):
         self.reports={}
         self.codex=bool(sdk.codex_path()) if provider.public()["provider"] in ("codex","codex_api") else False
 
-        super().__init__(("127.0.0.1",port),Handler)
-        self.host=gateway.host if gateway else "127.0.0.1:"+str(self.server_port)
+        super().__init__((host,port),Handler)
+        self.host=gateway.host if gateway else host+":"+str(self.server_port)
         self.origin="https://"+self.host if gateway else "http://"+self.host
 
     def recover_pending(self):
@@ -374,8 +384,46 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def allowed(self):
-        return (self.headers.get_all("Host")==[self.server.host] and
-                (not self.server.gateway or self.server.gateway.trusted(self.headers)))
+        hosts=self.headers.get_all("Host",[])
+        if len(hosts)!=1:
+            return False
+        host_ok=(hosts[0]==self.server.host if self.server.allowed_hosts is None
+                 else ("*" in self.server.allowed_hosts or hosts[0] in self.server.allowed_hosts))
+        return host_ok and (not self.server.gateway or self.server.gateway.trusted(self.headers))
+
+    def check_admin_auth(self):
+        if not self.server.admin_auth:
+            return False,False
+        try:
+            cookie=SimpleCookie(self.headers.get("Cookie","")).get(self.server.admin_cookie_name)
+            if cookie and secrets.compare_digest(cookie.value,self.server.admin_token):
+                return True,False
+        except CookieError:
+            pass
+        auth=self.headers.get("Authorization","")
+        if auth.startswith("Basic "):
+            try:
+                raw=base64.b64decode(auth[6:].strip(),validate=True).decode("utf-8")
+                user,sep,pwd=raw.partition(":")
+                expected_user,expected_pwd=self.server.admin_auth
+                if sep and secrets.compare_digest(user,expected_user) and secrets.compare_digest(pwd,expected_pwd):
+                    return True,True
+            except (ValueError,UnicodeDecodeError):
+                pass
+        return False,False
+
+    def require_admin_basic(self):
+        body="需要管理员账号密码登录。".encode("utf-8")
+        self.send_response(401)
+        self.send_header("WWW-Authenticate",'Basic realm="AGE Admin", charset="UTF-8"')
+        self.send_header("Content-Type","text/plain; charset=utf-8")
+        self.send_header("Content-Length",str(len(body)))
+        self.send_header("Cache-Control","no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (ConnectionError,OSError):
+            pass
 
     def respond(self,body,mime="application/json",code=200):
         if isinstance(body,dict):
@@ -387,6 +435,8 @@ class Handler(BaseHTTPRequestHandler):
         if getattr(self,"new_token",None):
             self.send_header("Set-Cookie",f"{self.server.hall.cookie}=; Path=/admin; Max-Age=0; HttpOnly; SameSite=Strict")
             self.send_header("Set-Cookie",f"{self.server.hall.cookie}={self.new_token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=31536000")
+        if getattr(self,"set_admin_cookie",False):
+            self.send_header("Set-Cookie",f"{self.server.admin_cookie_name}={self.server.admin_token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Referrer-Policy","no-referrer")
         self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
@@ -415,6 +465,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control","no-store")
         if token:
             self.send_header("Set-Cookie",f"{self.server.hall.cookie}={token}; Path=/admin; HttpOnly; SameSite=Strict")
+        if getattr(self,"set_admin_cookie",False):
+            self.send_header("Set-Cookie",f"{self.server.admin_cookie_name}={self.server.admin_token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000")
         self.end_headers()
 
     def admin_page(self):
@@ -422,22 +474,30 @@ class Handler(BaseHTTPRequestHandler):
         # before granting a session cookie scoped to the standalone admin UI.
         bootstrap=self.path=="/api/admin-session"
         gateway=self.server.gateway
-        try:
-            if gateway:
-                if bootstrap or self.headers["X-AGE-User"]!=gateway.admin:
-                    raise PermissionError()
-            else:
-                cookie=SimpleCookie(self.headers.get("Cookie","")).get(self.server.hall.cookie)
-                if not cookie and self.path in ("/admin","/admin/"):
-                    return self.redirect("/api/admin-session")
-                if not cookie or self.server.hall.identify(cookie.value)[0]!=hall.OWNER:
-                    raise PermissionError()
-                if bootstrap:
-                    return self.redirect("/admin",cookie.value)
-        except (PermissionError,ValueError,CookieError):
-            return self.respond("仅限管理员访问。请使用管理员账号或本机作者的浏览器。".encode(),"text/plain",403)
-        except sqlite3.Error:
-            return self.respond({},code=503)
+        if self.server.admin_auth:
+            ok,should_set=self.check_admin_auth()
+            if not ok:
+                return self.require_admin_basic()
+            self.set_admin_cookie=should_set
+            if bootstrap:
+                return self.redirect("/admin")
+        else:
+            try:
+                if gateway:
+                    if bootstrap or self.headers["X-AGE-User"]!=gateway.admin:
+                        raise PermissionError()
+                else:
+                    cookie=SimpleCookie(self.headers.get("Cookie","")).get(self.server.hall.cookie)
+                    if not cookie and self.path in ("/admin","/admin/"):
+                        return self.redirect("/api/admin-session")
+                    if not cookie or self.server.hall.identify(cookie.value)[0]!=hall.OWNER:
+                        raise PermissionError()
+                    if bootstrap:
+                        return self.redirect("/admin",cookie.value)
+            except (PermissionError,ValueError,CookieError):
+                return self.respond("仅限管理员访问。请使用管理员账号或本机作者的浏览器。".encode(),"text/plain",403)
+            except sqlite3.Error:
+                return self.respond({},code=503)
         name="admin.html" if self.path in ("/admin","/admin/") else self.path[7:]
         if name not in ADMIN_FILES:
             return self.respond({},code=404)
@@ -459,7 +519,11 @@ class Handler(BaseHTTPRequestHandler):
             age.check(0<=length<=140000,"请求过大")
             self.connection.settimeout(10)
             body=self.rfile.read(length)
-            if (not self.allowed() or self.headers.get_all("Origin")!=[self.server.origin] or self.path not in ("/api","/api/admin")
+            host=self.headers.get("Host","")
+            origins=self.headers.get_all("Origin",[])
+            valid_origin=(origins==[self.server.origin] if self.server.allowed_hosts is None
+                          else (len(origins)==1 and origins[0] in (f"http://{host}",f"https://{host}")))
+            if (not self.allowed() or not valid_origin or self.path not in ("/api","/api/admin")
                     or self.headers.get("Content-Type")!="application/json" or self.headers.get("X-Age")!="studio"):
                 return self.respond({},code=403)
             req=json.loads(body,parse_constant=lambda s:int(s))
@@ -467,7 +531,13 @@ class Handler(BaseHTTPRequestHandler):
             management=self.path=="/api/admin"
             if management!=(req["op"] in ADMIN_OPS):
                 raise PermissionError()
-            if self.server.gateway:
+            if management and self.server.admin_auth:
+                ok,should_set=self.check_admin_auth()
+                if not ok:
+                    return self.require_admin_basic()
+                self.set_admin_cookie=should_set
+                uid=hall.OWNER
+            elif self.server.gateway:
                 uid=self.server.gateway.login(self.server.hall,self.headers["X-AGE-User"])
             else:
                 cookies=SimpleCookie(self.headers.get("Cookie",""))
@@ -498,6 +568,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser()
+    p.add_argument("--host",default=os.environ.get("AGE_HOST","127.0.0.1"))
     p.add_argument("--port",type=int,default=8731)
     p.add_argument("--no-open",action="store_true")
     view=p.add_mutually_exclusive_group()
@@ -505,6 +576,8 @@ def main():
     view.add_argument("--admin",action="store_true",help="Open the administrator dashboard")
     p.add_argument("--recover",type=int,metavar="CREATOR_ID",help="Issue a local one-use identity recovery code")
     args=p.parse_args()
+    raw_hosts=os.environ.get("AGE_ALLOWED_HOSTS","").strip()
+    allowed_hosts={h.strip() for h in raw_hosts.split(",") if h.strip()} if raw_hosts else None
     if args.recover is not None:
         try:
             print("一次性恢复码，10 分钟内有效，请勿分享",hall.Hall().issue_code(args.recover))
@@ -528,7 +601,7 @@ def main():
                 break
             finally:
                 conn.close()
-    with Studio(args.port) as server:
+    with Studio(args.port,host=args.host,allowed_hosts=allowed_hosts) as server:
         server.recover_pending()
         print("AGE Web Studio  "+server.origin+"/",flush=True)
         if not args.no_open:

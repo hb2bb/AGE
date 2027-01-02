@@ -110,10 +110,19 @@ function showGame(next){
   }else player.stop();
   renderPlan();updateActions();
 }
-let conversationKey=crypto.randomUUID(),editorReady=false;
+const newUuid=()=>{
+  if(globalThis.crypto?.randomUUID)return crypto.randomUUID();
+  const b=new Uint8Array(16);
+  if(globalThis.crypto?.getRandomValues)crypto.getRandomValues(b);
+  else for(let i=0;i<16;i++)b[i]=Math.floor(Math.random()*256);
+  b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;
+  const h=Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
+  return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+};
+let conversationKey=newUuid(),editorReady=false;
 function start(next,mem={}){
   editorReady=true;
-  conversationKey=crypto.randomUUID();
+  conversationKey=newUuid();
   draft=mem.draft||"";concept=mem.concept||"";history=[];rounds=mem.rounds||0;brief=mem.brief||{};
   $("message").value="";$("log").replaceChildren();tab(false);setMode(draft?"author":"discuss");showGame(next);
   if(mem.history?.length){for(const item of mem.history)say(item.role,item.text)}
