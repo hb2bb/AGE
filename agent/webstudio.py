@@ -198,7 +198,8 @@ class Studio(ThreadingHTTPServer):
                         report["games"].append(dict(game=item["game"],title=item["title"],stamp=None,
                                                     saves=0,updates=0,opens=0,players=0))
             with self.lock:
-                report["queued"]=sum(1 for _,actor,*_ in self.waiting if not exclude or actor!=hall.OWNER)
+                if self.waiting:
+                    report["queued"]=sum(1 for _,actor,*_ in self.waiting if not exclude or actor!=hall.OWNER)
                 active=self.live
                 if active and not (exclude and active["uid"]==hall.OWNER):
                     report["live"]=dict(actor=self.hall.display(active["uid"]),op=active["op"],
@@ -325,6 +326,10 @@ class Studio(ThreadingHTTPServer):
             except sqlite3.Error:
                 out=dict(error="生成记录写入失败，请检查服务存储空间。")
         self.monitor.end(metric,out,time.monotonic()-started,blocked)
+        # Billing belongs to the admin report, including when a client resumes a job.
+        if "data" in out:
+            for field in ("usage","estimatedUsd","estimatedCny"):
+                out["data"].pop(field,None)
         with self.lock:
             self.live=None
             self.task.update(out,done=True)

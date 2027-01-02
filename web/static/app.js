@@ -33,7 +33,7 @@ function icon(name){
 document.querySelectorAll("[data-icon]").forEach(i=>i.replaceWith(icon(i.dataset.icon)));
 let abi,library=[],player,pkg,draft="",concept="",brief={},rounds=0,history=[],mode="discuss",busy=false;
 const labels={idea:"核心创意",play:"玩法与规则",controls:"操作方式",flow:"目标与进程",visual:"美术与动画",audio:"声音设计",notes:"其他要求"};
-const stages={queued:"已记录需求，正在排队",review:"DeepSeek 正在审核游戏话题",start:"正在处理",discuss:"正在整理创意",generate:"正在编写游戏",simulation:"正在实现玩法和回放",presentation:"正在制作美术、动画和音效",repair:"正在修复验证问题",test:"正在进行多组试玩",validate:"正在验证游戏与回放"};
+const stages={queued:"已记录需求，正在排队",review:"正在处理",start:"正在处理",discuss:"正在整理创意",generate:"正在编写游戏",simulation:"正在实现玩法和回放",presentation:"正在制作美术、动画和音效",repair:"正在修复验证问题",test:"正在进行多组试玩",validate:"正在验证游戏与回放"};
 let toastTimer;
 function toast(text){
   $("toast").hidden=false;$("toast").textContent=text;
@@ -47,8 +47,7 @@ async function api(op,data={}){
 }
 function lock(value){
   busy=value;
-  for(const id of ["hall","library","switch","new","send","apply","save","discard","mode","test","visualTest","connection"])$(id).disabled=value;
-  if(!admin||shared)$("connection").disabled=true;
+  for(const id of ["hall","library","switch","new","send","apply","save","discard","mode","test","visualTest"])$(id).disabled=value;
   $("working").hidden=!value;
   $("progress").textContent=stages.start+"…";
 }
@@ -157,7 +156,7 @@ function start(next,mem={}){
   $("message").value="";$("log").replaceChildren();tab(false);setMode(draft?"author":"discuss");showGame(next);
   if(mem.history?.length){for(const item of mem.history)say(item.role,item.text)}
   else welcome();
-  if(mem.reply)say("本地工具",mem.reply,false);
+  if(mem.reply)toast(mem.reply);
   if(next&&!draft)sessionStorage.game=next.game.id;
   if(draft)sessionStorage.draft=draft;else delete sessionStorage.draft;
   if(concept)sessionStorage.concept=concept;else delete sessionStorage.concept;
@@ -205,14 +204,10 @@ async function run(op,visual=false){
       if(draft)sessionStorage.draft=draft;
       else{delete sessionStorage.draft;sessionStorage.game=pkg.game.id}
     }
-    const local=["commit","playtest"].includes(op);
-    say(local?"本地工具":"AGE 助手",data.reply,!local);
-    if(data.usage?.length){
-      const tokens=data.usage.reduce((n,r)=>n+r.input+r.output,0);
-      const estimate=data.estimatedUsd!=null?" · 约 US$"+data.estimatedUsd.toFixed(4):data.estimatedCny?" · 约 ¥"+data.estimatedCny.join("–"):"";
-      say("本地工具",data.usage.length+" 次 "+aiNames[aiConfig.provider]+" 请求 · "+tokens.toLocaleString()+" tokens"+estimate,false);
-    }
-    if(data.pkg&&["generate","author"].includes(op))toast("已加入游戏大厅，生成记录已保存");
+    if(op==="commit")toast(data.reply);
+    else if(op==="playtest")say("试玩报告",data.reply,false);
+    else say("AGE 助手",data.reply);
+    if(data.pkg&&["generate","author"].includes(op))toast("已加入游戏大厅");
     if(data.pkg&&matchMedia("(max-width:780px)").matches)window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){
     if(request.message){
@@ -272,6 +267,8 @@ $("shelf").onclick=e=>{
 };
 $("switch").onclick=$("library").onclick=()=>openLibrary();
 $("history").onclick=()=>openLibrary("version");
+$("privacyInfo").onclick=()=>$("privacy").showModal();
+$("privacyClose").onclick=()=>$("privacy").close();
 $("more").onclick=()=>{$("menu").hidden=!$("menu").hidden};
 $("mode").onclick=()=>{$("modes").hidden=!$("modes").hidden};
 $("talk").onclick=()=>setMode("discuss");$("make").onclick=()=>setMode("author");
@@ -295,15 +292,6 @@ let aiConfig,admin=false,shared=false;
 const presets={"deepseek-flash":"DeepSeek Flash","deepseek-v4-pro":"DeepSeek V4 Pro"};
 for(const id of ["chatModel","codeModel"])for(const [model,label] of Object.entries(presets))$(id).add(new Option(label,model));
 const aiNames={openai:"Astra 6.3 · 中",deepseek:"DeepSeek",codex_api:"Codex API",codex:"Codex CLI"};
-function connection(data){
-  aiConfig=data.ai;
-  const service=aiConfig.provider;
-  const ready=service==="deepseek"?aiConfig.saved||aiConfig.env:
-    service==="openai"?aiConfig.openaiSaved||aiConfig.openaiEnv:
-    data.codex&&(service==="codex"||aiConfig.codexSaved||aiConfig.codexEnv);
-  $("connection").classList.toggle("ready",!!ready);
-  $("connection").replaceChildren(el("b"),aiNames[service]+(ready?"":" · 未配置")+(admin&&!shared?" · AI 设置":" · 工作台共享"));
-}
 function aiFields(){
   const service=$("provider").value;
   const ds=service==="deepseek",direct=service==="openai";
@@ -325,7 +313,7 @@ function aiFields(){
 async function openAISettings(){
   if(!admin||shared||busy||$("ai").open)return;
   try{
-    connection(await api("aiStatus"));
+    aiConfig=(await api("aiStatus")).ai;
     $("provider").value=aiConfig.provider;
     $("reserve").value=aiConfig.reserve||0;
     $("codexModel").value=aiConfig.codexModel||"";
@@ -333,7 +321,7 @@ async function openAISettings(){
     aiFields();$("ai").showModal();
   }catch(e){toast(e.message)}
 }
-$("connection").onclick=openAISettings;
+window.addEventListener("hashchange",()=>{if(location.hash==="#ai")openAISettings()});
 $("provider").onchange=()=>{$("secret").value="";aiFields()};
 $("aiClose").onclick=()=>$("ai").close();
 $("ai").onclose=()=>{$("secret").value="";if(location.hash==="#ai")window.history.replaceState(null,"",location.pathname)};
@@ -359,7 +347,7 @@ async function configureAI(op){
       }).join(" · ");
     }
     else if(op==="aiTest")result.textContent=(presets[data.model]||data.model)+" 连接成功";
-    else{connection(data);$("ai").close();toast(op==="aiForget"?"已移除本机密钥":"AI 设置已保存")}
+    else{aiConfig=data.ai;$("ai").close();toast(op==="aiForget"?"已移除本机密钥":"AI 设置已保存")}
   }catch(e){result.textContent=e.message;result.classList.add("warn")}
   finally{
     controls.forEach(x=>x.disabled=false);$("secret").disabled=!aiConfig.canStore;
@@ -373,9 +361,9 @@ async function init(){
   lock(true);
   try{
     const data=await api("init");abi=data.abi;library=data.items;
-    if(!data.creatorId){
-      $("notice").textContent="旧服务仍在运行。请重新打开 Web.cmd 或 Web.command 进入带话题审核的游戏大厅。";
+    if(!data.creatorId||!data.archive){
       $("message").disabled=true;
+      $("message").placeholder="工作台版本较旧，请重启服务后刷新页面。";
       return;
     }
     admin=data.admin;shared=!!data.shared;
@@ -389,16 +377,14 @@ async function init(){
     $("creator").textContent=data.creator+" ▾";
     $("identityHelp").textContent="本机创作者编号 "+data.creatorId+"，身份保存在当前浏览器。恢复旧身份时，在 AGE 目录执行 Web.cmd --recover 旧编号（macOS 源码使用 python3 agent/webstudio.py --recover 旧编号）。输入恢复码后，旧浏览器身份失效，当前页面会刷新。";
     $("openTranscripts").hidden=!(admin&&data.archive);
-    $("notice").title="本机管理员可以按浏览器身份查看提交的消息、回复、拦截结果、代码与修复过程。请勿在对话中输入密钥或隐私信息。DeepSeek 审核本轮消息、方案、作品名和近期对话。大厅分享可玩版本，不含聊天记录。";
     if(shared){
       $("identityHelp").textContent="当前账号 "+data.creator+"，大厅对其他玩家显示创作者 "+String(data.creatorId).padStart(3,"0")+"。更换设备后，用同一账号登录即可继续。";
       $("recover").hidden=$("recoveryCode").hidden=true;
-      $("notice").textContent="发送后，服务器按账号保存对话与代码，管理员可查看。DeepSeek 审核话题，验证通过即共享可玩版本。";
-      $("notice").title="请勿输入密钥或隐私信息。审核和创作服务会收到相关需求、近期对话或项目资料。大厅的可玩版本包含运行代码，不含对话记录。";
+      $("privacyText").textContent="发送后，服务器按账号保存对话与代码，管理员可查看。";
     }
-    if(!data.archive)$("notice").textContent="当前服务版本较旧，请重启网页工作台后启用对话存档。";
+    $("message").title=$("privacyText").textContent;
     player=new Player($("game"),abi,"/vm.js",status);
-    connection(data);
+    aiConfig=data.ai;
     const saved=library.filter(x=>x.kind==="saved");
     const item=saved.find(x=>x.game===sessionStorage.game)||saved.find(x=>x.game==="star-candy")||saved[0];
     const stored=library.find(i=>i.kind==="concept"&&i.token===sessionStorage.concept)
@@ -411,7 +397,8 @@ async function init(){
       const result=await poll(sessionStorage.ageTask);
       if(result.pkg)start(result.pkg,result);
       else if(result.brief)start(null,result);
-      else if(result.reply)say("本地工具",result.reply,false);
+      else if(result.report)say("试玩报告",result.reply,false);
+      else if(result.reply)toast(result.reply);
     }
   }catch(e){
     delete sessionStorage.ageTask;

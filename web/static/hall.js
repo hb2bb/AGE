@@ -48,7 +48,6 @@
         const body=el("div","cardBody");
         const tag=el("small","",personal?"#"+item.id+" · "+actions[item.op]+" · "+states[item.status]:item.creator);
         body.append(tag,el("strong","",item.title||item.game||"新游戏"),el("time","",clock.format(item.stamp*1000)));
-        if(personal&&item.service)body.append(el("small","service",aiNames[item.service]||item.service));
         card.append(badge(item.game||String(item.id)),body);
         if(playable){
           card.title="试玩《"+item.title+"》";

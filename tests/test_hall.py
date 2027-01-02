@@ -117,6 +117,15 @@ class HallTest(unittest.TestCase):
             self.assertNotIn(self.token,json.dumps(report))
             self.assertNotIn("credential",json.dumps(report))
 
+    def test_billing_stays_in_monitor_only(self):
+        result=dict(reply="创意已更新",usage=[dict(input=890,output=1)],estimatedUsd=.0187,
+                    estimatedCny=[.02,.04])
+        with patch.object(webstudio,"job",return_value=result):
+            response=self.run_job(self.b,"discuss",message="做个游戏")
+        self.assertEqual(response["data"],dict(reply="创意已更新"))
+        spend=self.call(self.a,"monitor")["spend"]
+        self.assertEqual((spend["tokens"],spend["usd"],spend["cny_high"]),(891,.0187,.04))
+
     def test_transcripts_private_untruncated_and_scoped_to_creator(self):
         token=""
         secret="sk-"+"private"*7
