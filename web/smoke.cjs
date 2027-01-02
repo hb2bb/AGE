@@ -57,6 +57,10 @@ const {strict:assert}=require('assert');
     await page.waitForSelector('#publicCover',{state:'hidden'});
     await page.click('#publicGame');
     await page.waitForTimeout(180);
+    await page.click('#viewOrigin');
+    await page.waitForSelector('#threadLog .linkedTurn');
+    assert.match(await page.innerText('#threadLog .linkedTurn'),/生成游戏/);
+    await page.click('#closeChats');
     await page.click('#backHall');
     await page.click('#leaveHall');
     assert.equal(await page.innerText('#name'),'回声环');
@@ -81,15 +85,76 @@ const {strict:assert}=require('assert');
     await other.goto(origin);
     await other.waitForSelector('#hall:enabled');
     assert.equal(await other.locator('#connection').isDisabled(),true);
+    assert.equal(await other.isVisible('#monitor'),false);
+    const forbidden=await other.evaluate(async()=> (await fetch('/api',{method:'POST',
+      headers:{'Content-Type':'application/json','X-Age':'studio'},
+      body:JSON.stringify({op:'monitor',admin:true,uid:1})})).status);
+    assert.equal(forbidden,403);
+    for(const op of ['conversations','conversation','turnSource']){
+      const code=await other.evaluate(async op=>(await fetch('/api',{method:'POST',
+        headers:{'Content-Type':'application/json','X-Age':'studio'},
+        body:JSON.stringify({op,id:1,uid:1,admin:true})})).status,op);
+      assert.equal(code,403);
+    }
     await other.click('#hall');
     await other.fill('#findGame','声波港');
     await other.locator('#cards button').filter({hasText:'声波港'}).click();
     await other.waitForSelector('#publicCover',{state:'hidden'});
     assert.equal(await other.innerText('#playTitle'),'声波港');
+    assert.equal(await other.isVisible('#viewOrigin'),false);
     await other.click('#backHall');
     await other.click('#journal');
     await other.waitForSelector('#cards .empty');
     await other.close();
+    await page.click('#monitor');
+    await page.waitForSelector('#stats #trend svg');
+    assert.deepEqual(await page.locator('#statCards strong').allTextContents(),['2','5','1','3']);
+    await page.click('#openTranscripts');
+    await page.waitForSelector('#threadLog .archiveTurn');
+    assert.equal(await page.locator('#threadLog .archiveTurn').count(),6);
+    assert.match(await page.innerText('#threadLog'),/无关话题测试/);
+    assert.match(await page.innerText('#threadLog'),/我想做一个回声游戏/);
+    assert.match(await page.innerText('#threadLog'),/改名/);
+    await page.locator('#threadLog .archiveTurn').filter({hasText:'修改游戏'}).getByText('查看源码').click();
+    await page.waitForSelector('#fileChoice option',{state:'attached'});
+    await page.selectOption('#fileChoice','simulation.js');
+    assert.match(await page.innerText('#fileBody'),/function init/);
+    await page.getByRole('button',{name:'本轮差异'}).click();
+    assert.match(await page.innerText('#fileBody'),/声波港/);
+    assert.match(await page.innerText('#fileBody'),/回声环/);
+    if(process.env.AGE_STATS_SCREENSHOTS)await page.screenshot({path:'build/turn-test.png'});
+    await page.click('#closeCode');
+    if(process.env.AGE_STATS_SCREENSHOTS){
+      await page.screenshot({path:'build/chat-test.png'});
+      await page.setViewportSize({width:375,height:800});
+      await page.screenshot({path:'build/chat-mobile.png'});
+      await page.setViewportSize({width:1440,height:900});
+    }
+    await page.click('#closeChats');
+    await page.click('[data-list="jobs"]');
+    assert.equal(await page.locator('#statTable tbody tr').count(),3);
+    await page.click('[data-list="users"]');
+    assert.equal(await page.locator('#statTable tbody tr').count(),2);
+    await page.click('[data-list="games"]');
+    assert.match(await page.innerText('#statTable'),/声波港/);
+    await page.click('[data-list="recent"]');
+    if(process.env.AGE_STATS_SCREENSHOTS){
+      await page.screenshot({path:"build/monitor-test.png"});
+      await page.setViewportSize({width:375,height:800});
+      await page.screenshot({path:"build/monitor-mobile.png"});
+      await page.setViewportSize({width:1440,height:900});
+    }
+    await page.check('#excludeOwner');
+    await page.waitForSelector('#statsExport:enabled');
+    assert.deepEqual(await page.locator('#statCards strong').allTextContents(),['1','0','0','1']);
+    await page.click('[data-days="30"]');
+    await page.waitForSelector('#statsExport:enabled');
+    const csvPromise=page.waitForEvent('download');
+    await page.click('#statsExport');
+    const csv=require("fs").readFileSync(await (await csvPromise).path(),"utf8");
+    assert.equal(csv.split(/\r?\n/).length,31);
+    assert.ok(csv.includes("访客人数")&&!csv.includes("无关话题测试"));
+    await page.click('#statsClose');
     await page.click('#library');
     await page.locator('#list button').filter({hasText:'声波港'}).click();
     await idle();
@@ -114,6 +179,6 @@ const {strict:assert}=require('assert');
     await standalone.waitForTimeout(200);
     assert.equal(await standalone.evaluate(()=>p.summary.pulse),3);
     assert.deepEqual(errors,[]);
-    console.log('PASS browser topic rejection, generation, draft restore, edit, hall, private journal, mobile guest, review, offline HTML');
+    console.log('PASS browser topic rejection, generation, draft restore, edit, hall, private journal, mobile guest, admin analytics, private transcripts, version diff, CSV, review, offline HTML');
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

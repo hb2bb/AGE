@@ -22,7 +22,9 @@ def name(uid):
 
 
 class Hall:
-    def __init__(self):
+    def __init__(self, gateway=None):
+        self.gateway = gateway
+        self.accounts = {}
         root = workspace.home(age)
         root.mkdir(parents=True, exist_ok=True)
         (root / ".gdignore").touch()
@@ -42,8 +44,19 @@ class Hall:
                     game TEXT, title TEXT, detail TEXT, revision TEXT);
                 CREATE INDEX IF NOT EXISTS by_creator ON journal(uid,id);
                 CREATE INDEX IF NOT EXISTS by_game ON journal(game,id);
+                CREATE TABLE IF NOT EXISTS published_turns(
+                    entry INTEGER PRIMARY KEY, thread INTEGER NOT NULL, turn INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS packages(revision TEXT PRIMARY KEY, payload BLOB NOT NULL);
             """)
+
+            if gateway:
+                gateway.bind(db,self.accounts)
+            else:
+                age.check(not db.execute("SELECT 1 FROM sqlite_master WHERE name='server_accounts'").fetchone(),
+                          "共享数据目录不能用于本机身份登录。")
+
+    def display(self, uid):
+        return self.accounts.get(uid,name(uid))
 
     @contextmanager
     def db(self):
@@ -128,9 +141,11 @@ class Hall:
                 db.execute("UPDATE journal SET status=? WHERE id=? AND status='pending'",
                            ("blocked" if blocked else "failed",entry))
 
-    def finish(self, uid, entry, data):
+    def finish(self, uid, entry, data, turn=None):
         pkg = data.get("pkg")
         with self.db() as db:
+            if turn:
+                turn.finish(db,data)
             for kind in ("concept","draft"):
                 if data.get(kind):
                     db.execute("INSERT OR IGNORE INTO access VALUES(?,?,?)", (kind,data[kind],uid))
@@ -145,6 +160,8 @@ class Hall:
             db.execute("INSERT OR IGNORE INTO access VALUES('game',?,?)", (game["id"],uid))
             payload = zlib.compress(json.dumps(pkg, ensure_ascii=False, allow_nan=False).encode())
             db.execute("INSERT OR IGNORE INTO packages VALUES(?,?)", (rev,payload))
+            if turn:
+                db.execute("INSERT INTO published_turns VALUES(?,?,?)",(entry,turn.thread,turn.id))
             db.execute("""UPDATE journal SET status='ready',game=?,title=?,detail=?,revision=?
                           WHERE id=? AND uid=?""",
                        (game["id"],game["title"],game["controls"],rev,entry,uid))
@@ -153,15 +170,21 @@ class Hall:
         # Only metadata leaves the journal. No draft tokens, chat or settings in the catalog.
         with self.db() as db:
             fields = "id,uid,op,stamp,status,service,game,title,detail"
+            table = "journal"
+            if uid == OWNER:
+                fields += ",thread,turn"
+                table += " LEFT JOIN published_turns ON entry=journal.id"
             if personal:
-                rows = db.execute(f"SELECT {fields} FROM journal WHERE uid=? ORDER BY id DESC",(uid,))
+                rows = db.execute(f"SELECT {fields} FROM {table} WHERE uid=? ORDER BY id DESC",(uid,))
             else:
-                rows = db.execute(f"""SELECT {fields} FROM journal WHERE id IN (
+                rows = db.execute(f"""SELECT {fields} FROM {table} WHERE id IN (
                     SELECT MAX(id) FROM journal WHERE status='ready' GROUP BY game) ORDER BY id DESC""")
             items = []
             for row in rows:
                 item = dict(row)
-                item["creator"] = name(item.pop("uid"))
+                author = item.pop("uid")
+                item["creator"] = (f"创作者 {author:03d}" if self.gateway and uid != OWNER
+                                   else self.display(author))
                 if not personal:
                     item.pop("service")
                 items.append(item)

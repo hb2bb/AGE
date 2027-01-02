@@ -1,21 +1,25 @@
 """Loopback-only browser workbench. The browser runs games in QuickJS WASM."""
 import argparse
+from collections import deque
 from http.cookies import SimpleCookie
 import sqlite3
 import http.client
 import json
 import secrets
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 if __package__:
-    from . import age, creative, dialog, js_worker, sdk, workspace, provider, hall, topic
+    from . import age, creative, dialog, js_worker, sdk, workspace, provider, hall, topic, monitor, transcript
 else:
-    import age, creative, dialog, js_worker, sdk, workspace, provider, hall, topic
+    import age, creative, dialog, js_worker, sdk, workspace, provider, hall, topic, monitor, transcript
 
 ROOT = age.ROOT / "web/static"
 FILES = {"index.html":"text/html","studio.css":"text/css","app.js":"text/javascript",
+         "monitor.js":"text/javascript","monitor.css":"text/css",
+         "transcript.js":"text/javascript","transcript.css":"text/css",
          "hall.js":"text/javascript","export.js":"text/javascript","player.js":"text/javascript","vm.js":"text/javascript","license.txt":"text/plain",
          "logo.svg":"image/svg+xml"}
 ABI = {"base": js_worker.BASE, "sim": js_worker.SIM, "view": js_worker.VIEW}
@@ -58,13 +62,18 @@ def library():
     return saved_games()+workspace.shelf(age)["items"]
 
 
-def job(req,notify):
+def job(req,notify,turn=None):
     if req["op"] in ("discuss","generate","author"):
-        return provider.run_task(_job,req,notify)
-    return _job(req,notify)
+        return provider.run_task(_job,req,notify,turn)
+    return _job(req,notify,turn)
 
 
-def _job(req,notify):
+def _job(req,notify,turn=None):
+    def author_ask(payload,**kwargs):
+        reply,patch=dialog.ask(payload,**kwargs)
+        if turn:
+            turn.step(payload,reply,patch)
+        return reply,patch
     if "expectedProvider" in req and req["op"] in ("discuss","generate","author"):
         age.check(req["expectedProvider"]==provider.selected()["provider"],"AI 服务已更改，请重新打开 AI 设置确认。")
     op=req["op"]
@@ -127,7 +136,7 @@ def _job(req,notify):
                 workspace.put(age,path,dict(mem,project=game,sourceDraft=draft))
             return dict(result,rounds=mem["rounds"],history=mem["history"])
         if op=="generate":
-            data=dialog.dispatch(dict(call,brief=brief,staged=True),notify)
+            data=dialog.dispatch(dict(call,brief=brief,staged=True),notify,author_ask=author_ask)
         else:
             age.check(current and (draft if op=="commit" else message),"缺少草稿或需求")
             if op=="author":
@@ -136,7 +145,11 @@ def _job(req,notify):
                 if req.get("qa"):
                     call["qa"]=req["qa"]
                 call["frame"]=dict(state=req.get("state",{}))
-            data=dialog.dispatch(dict(call,game=game,edit=not draft,draft=draft),notify)
+            data=dialog.dispatch(dict(call,game=game,edit=not draft,draft=draft),notify,author_ask=author_ask)
+        if turn and "pkg" in data:
+            turn.after=data["pkg"]
+            if op=="author":
+                turn.before=current
     else:
         raise ValueError("未知任务")
     if "pkg" in data:
@@ -145,32 +158,79 @@ def _job(req,notify):
 
 
 class Studio(ThreadingHTTPServer):
-    def __init__(self,port):
-        super().__init__(("127.0.0.1",port),Handler)
-        self.origin="http://127.0.0.1:"+str(self.server_port)
+    def __init__(self,port,gateway=None):
+        self.gateway=gateway
+        self.hall=hall.Hall(gateway)
+        self.waiting=deque()
         self.lock=threading.Lock()
         self.task=None
         self.results={}
-        self.hall=hall.Hall()
+        self.monitor=monitor.Monitor(self.hall)
+        self.archive=transcript.Archive(self.hall)
+        self.live=None
         self.reports={}
         self.codex=bool(sdk.codex_path()) if provider.public()["provider"] in ("codex","codex_api") else False
 
+        super().__init__(("127.0.0.1",port),Handler)
+        self.host=gateway.host if gateway else "127.0.0.1:"+str(self.server_port)
+        self.origin="https://"+self.host if gateway else "http://"+self.host
+
+    def recover_pending(self):
+        with self.hall.db() as db:
+            for table in ("journal","job_stats","transcript_turns"):
+                db.execute(f"UPDATE {table} SET status='interrupted' WHERE status='pending'")
+
     def api(self,req,uid=hall.OWNER):
         op=req["op"]
+        if self.gateway and op in ("aiStatus","aiSave","aiTest","aiForget","aiQuota","recover"):
+            raise PermissionError()
+        if op in ("conversations","conversation","turnSource"):
+            return self.archive.read(uid,req)
+        if op=="monitor":
+            exclude=req.get("excludeOwner",False)
+            report=self.monitor.report(uid,req.get("days",7),exclude)
+            if not exclude:
+                catalog=self.hall.entries(uid,False,[] if self.gateway else saved_games())
+                report["catalogSize"]=len(catalog)
+                indexed={item["game"]:item for item in report["games"]}
+                for item in catalog:
+                    if item["game"] not in indexed:
+                        report["games"].append(dict(game=item["game"],title=item["title"],stamp=None,
+                                                    saves=0,updates=0,opens=0,players=0))
+            with self.lock:
+                report["queued"]=sum(1 for _,actor,*_ in self.waiting if not exclude or actor!=hall.OWNER)
+                active=self.live
+                if active and not (exclude and active["uid"]==hall.OWNER):
+                    report["live"]=dict(actor=self.hall.display(active["uid"]),op=active["op"],
+                                        stage=self.task["stage"],started=active["started"])
+            return report
         if op=="init":
-            return dict(abi=ABI,items=self.hall.private(uid,library()),codex=self.codex,ai=provider.public(),
-                        creator=hall.name(uid),admin=uid==hall.OWNER,creatorId=uid)
-        if op in ("hall","records"):
+            data=dict(abi=ABI,items=self.hall.private(uid,library()),codex=self.codex,ai=provider.public(),
+                      shared=bool(self.gateway),creator=self.hall.display(uid),admin=uid==hall.OWNER,creatorId=uid,monitor=uid==hall.OWNER,archive=True)
+            self.monitor.visit(uid,"visit")
+            return data
+        if op in ("hall","hallSync","records"):
+            if op=="hallSync" and self.gateway:
+                with self.hall.db() as db:
+                    latest=db.execute("SELECT MAX(id) FROM journal WHERE status='ready'").fetchone()[0]
+                if "latest" in req and req["latest"]==latest:
+                    return dict(unchanged=True)
             personal=op=="records"
-            entries=self.hall.entries(uid,personal,[] if personal else saved_games())
+            entries=self.hall.entries(uid,personal,[] if personal or self.gateway else saved_games())
+            if op=="hall":
+                self.monitor.visit(uid,"hall")
             return dict(items=entries)
         if op=="arcade":
             if req.get("entry"):
-                return dict(pkg=self.hall.play(uid,req["entry"]))
-            with self.hall.db() as db:
-                newer=db.execute("SELECT 1 FROM journal WHERE game=? AND status='ready' LIMIT 1",(req["game"],))
-                age.check(not newer.fetchone(),"大厅版本已更新，请重新打开大厅。")
-            return dict(pkg=playable(read_project(req["game"])))
+                pkg=self.hall.play(uid,req["entry"])
+            else:
+                age.check(not self.gateway,"请从大厅选择已发布的游戏。")
+                with self.hall.db() as db:
+                    newer=db.execute("SELECT 1 FROM journal WHERE game=? AND status='ready' LIMIT 1",(req["game"],))
+                    age.check(not newer.fetchone(),"大厅版本已更新，请重新打开大厅。")
+                pkg=playable(read_project(req["game"]))
+            self.monitor.visit(uid,"arcade",pkg)
+            return dict(pkg=pkg)
         if op=="aiStatus":
             return dict(ai=provider.public(),codex=self.codex)
         if op in ("aiSave","aiTest","aiForget","aiQuota"):
@@ -205,20 +265,36 @@ class Studio(ThreadingHTTPServer):
                 return result.copy()
         age.check(op in ("resume","discuss","generate","author","commit","playtest"),"未知操作")
         with self.lock:
-            age.check(not self.task or self.task.get("done"),"工作台正在处理另一项任务")
+            age.check(self.results.get(uid,{}).get("done",True),"你的上一项任务尚未完成。")
+            age.check(len(self.waiting)<23,"当前队列已满，请稍后再试。")
             ticket=secrets.token_hex(16)
             service="" if op=="commit" else provider.selected()["provider"]
+            turn=self.archive.begin(uid,req,service)
             entry=self.hall.begin(uid,req,service)
-            self.task=dict(id=ticket,stage="start",done=False)
-            self.results[uid]=self.task
-            if len(self.results)>24:
-                oldest=next(k for k in self.results if k!=uid)
+            metric=self.monitor.begin(uid,op,service,entry)
+            self.results.pop(uid,None)
+            self.results[uid]=dict(id=ticket,stage="queued",done=False)
+            self.waiting.append((req,uid,entry,metric,turn))
+            if len(self.results)>48:
+                oldest=next(k for k,v in self.results.items() if v["done"])
                 del self.results[oldest]
                 self.reports.pop(oldest,None)
-        threading.Thread(target=self.execute,args=(req,uid,entry),daemon=True).start()
+            if not self.live:
+                self.start_next()
         return dict(id=ticket)
 
-    def execute(self,req,uid,entry):
+    def start_next(self):
+        # Called under lock. Godot and project persistence share a single writer.
+        if self.waiting:
+            args=self.waiting.popleft()
+            req,uid=args[:2]
+            self.live=dict(uid=uid,op=req["op"],started=time.time())
+            self.task=self.results[uid]
+            self.task["stage"]="start"
+            threading.Thread(target=self.execute,args=args,daemon=True).start()
+
+    def execute(self,req,uid,entry,metric,turn):
+        started=time.monotonic()
         def progress(stage):
             with self.lock:
                 self.task["stage"]=stage
@@ -231,23 +307,28 @@ class Studio(ThreadingHTTPServer):
                 state=req.get("state") or {}
                 req["state"]={k:v for k,v in list(state.items())[:50] if k.isidentifier()
                               and len(k)<=50 and type(v) in (int,float,bool)}
-            data=job(req,progress)
+            data=job(req,progress,turn)
             if req["op"]=="playtest":
                 self.reports[uid]=(req.get("revision"),data["report"])
-            self.hall.finish(uid,entry,data)
+            self.hall.finish(uid,entry,data,turn)
             out=dict(data=data)
         except (ValueError,dialog.RequestError) as exc:
             blocked=isinstance(exc,topic.Rejected)
             out=dict(error=str(exc)[:500])
         except Exception:
-            out=dict(error="处理失败，请检查输入和本机运行环境，或从「我的游戏」恢复草稿。")
+            out=dict(error="处理失败，请检查输入和服务运行环境，或从「我的游戏」恢复草稿。")
         if "error" in out:
             try:
+                if turn:
+                    turn.fail(out["error"],blocked)
                 self.hall.failed(entry,blocked)
             except sqlite3.Error:
-                out=dict(error="生成记录写入失败，请检查本机存储空间。")
+                out=dict(error="生成记录写入失败，请检查服务存储空间。")
+        self.monitor.end(metric,out,time.monotonic()-started,blocked)
         with self.lock:
+            self.live=None
             self.task.update(out,done=True)
+            self.start_next()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -255,7 +336,8 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def allowed(self):
-        return self.headers.get("Host")=="127.0.0.1:"+str(self.server.server_port)
+        return (self.headers.get_all("Host")==[self.server.host] and
+                (not self.server.gateway or self.server.gateway.trusted(self.headers)))
 
     def respond(self,body,mime="application/json",code=200):
         if isinstance(body,dict):
@@ -283,6 +365,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("X-AGE-Web","1")
         self.send_header("X-AGE-Hall","1")
+        self.send_header("X-AGE-Monitor","1")
+        self.send_header("X-AGE-Archive","1")
         self.end_headers()
 
     def do_GET(self):
@@ -297,22 +381,29 @@ class Handler(BaseHTTPRequestHandler):
             age.check(0<=length<=140000,"请求过大")
             self.connection.settimeout(10)
             body=self.rfile.read(length)
-            if (not self.allowed() or self.headers.get("Origin")!=self.server.origin or self.path!="/api"
+            if (not self.allowed() or self.headers.get_all("Origin")!=[self.server.origin] or self.path!="/api"
                     or self.headers.get("Content-Type")!="application/json" or self.headers.get("X-Age")!="studio"):
                 return self.respond({},code=403)
             req=json.loads(body,parse_constant=lambda s:int(s))
             age.check(isinstance(req,dict),"请求格式错误")
-            cookies=SimpleCookie(self.headers.get("Cookie",""))
-            cookie=cookies.get(self.server.hall.cookie)
-            uid,self.new_token=self.server.hall.identify(cookie.value if cookie else "",req["op"]=="init")
-            if req["op"]=="recover":
+            if self.server.gateway:
+                uid=self.server.gateway.login(self.server.hall,self.headers["X-AGE-User"])
+            else:
+                cookies=SimpleCookie(self.headers.get("Cookie",""))
+                cookie=cookies.get(self.server.hall.cookie)
+                uid,self.new_token=self.server.hall.identify(cookie.value if cookie else "",req["op"]=="init")
+            if req["op"] in monitor.AI:
+                age.check(req.get("archiveNotice")==1,"创作记录规则已更新，请刷新页面查看后再发送。")
+            if req["op"]=="recover" and not self.server.gateway:
                 with self.server.lock:
                     age.check(not self.server.task or self.server.task["done"], "请等待当前创作完成。")
                     self.new_token=self.server.hall.recover(req.get("code"))
                 return self.respond({"ok":True})
             self.respond(self.server.api(req,uid))
+        except PermissionError:
+            self.respond(dict(error="无权查看此页面。"),code=403)
         except sqlite3.Error:
-            self.respond(dict(error="暂时无法读写游戏大厅，请检查本机存储。"),code=503)
+            self.respond(dict(error="暂时无法读写游戏大厅，请检查服务存储。"),code=503)
         except (ValueError,KeyError,TypeError,OSError,RecursionError) as exc:
             self.respond(dict(error=str(exc)[:280]),code=400)
 
@@ -332,7 +423,7 @@ def main():
         return
     target="/#ai" if args.settings else "/"
     if not args.no_open and args.port:
-        for port in ([8731,8732] if args.port==8731 else [args.port]):
+        for port in ([8731,8732,8733] if args.port==8731 else [args.port]):
             args.port=port
             conn=http.client.HTTPConnection("127.0.0.1",port,timeout=1)
             try:
@@ -340,7 +431,7 @@ def main():
                 res=conn.getresponse()
                 if res.getheader("X-AGE-Web")!="1":
                     break
-                if res.getheader("X-AGE-Hall")=="1":
+                if res.getheader("X-AGE-Archive")=="1":
                     webbrowser.open("http://127.0.0.1:"+str(port)+target)
                     return
             except (OSError,http.client.HTTPException):
@@ -348,8 +439,7 @@ def main():
             finally:
                 conn.close()
     with Studio(args.port) as server:
-        with server.hall.db() as db:
-            db.execute("UPDATE journal SET status='interrupted' WHERE status='pending'")
+        server.recover_pending()
         print("AGE Web Studio  "+server.origin+"/",flush=True)
         if not args.no_open:
             webbrowser.open(server.origin+target)

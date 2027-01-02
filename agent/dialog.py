@@ -136,13 +136,13 @@ def codex_answer(policy,payload,limit,author,*,cfg=None,secret=None):
     return answer["reply"],patch
 
 
-def dispatch(req,progress=None):
+def dispatch(req,progress=None,*,author_ask=None):
     if req["op"] in ("discuss","generate","author","ask","design"):
-        return provider.run_task(_dispatch,req,progress)
-    return _dispatch(req,progress)
+        return provider.run_task(_dispatch,req,progress,author_ask)
+    return _dispatch(req,progress,author_ask)
 
 
-def _dispatch(req,progress=None):
+def _dispatch(req,progress=None,author_ask=None):
     if req["op"]=="aiStatus":
         return dict(ai=provider.public())
     if req.get("expectedProvider") and req["op"] in ("discuss","generate","author","ask","design"):
@@ -168,9 +168,9 @@ def _dispatch(req,progress=None):
     if req["op"] in ("shelf","resume","memory","import"):
         return workspace.dispatch(age,req)
     if req["op"] in ("discuss","generate","rewind"):
-        return creative.dispatch(age,req,ask,progress)
+        return creative.dispatch(age,req,author_ask or ask,progress)
     if req["op"] in ("author","commit"):
-        return age.content.author(age,req,ask,progress)
+        return age.content.author(age,req,author_ask or ask,progress)
     if req["op"] in ("design","publish"):
         if __package__:
             from . import designer

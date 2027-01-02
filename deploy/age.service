@@ -1,0 +1,23 @@
+[Unit]
+Description=AGE shared game studio
+After=network-online.target
+
+[Service]
+User=age-studio
+Group=age-studio
+WorkingDirectory=/opt/age
+EnvironmentFile=/etc/age/server.env
+Environment=HOME=/var/lib/age
+Environment=PYTHONUTF8=1
+ExecStart=/opt/age/venv/bin/python -B -m agent.shared --origin ${AGE_ORIGIN} --admin ${AGE_ADMIN} --provider ${AGE_PROVIDER} --data /var/lib/age
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/age
+
+[Install]
+WantedBy=multi-user.target

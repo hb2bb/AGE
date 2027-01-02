@@ -82,6 +82,84 @@ class HallTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.server.hall.recover(old)
 
+    def test_monitor_uses_local_days_and_never_counts_report_reads(self):
+        from datetime import datetime
+        from agent.monitor import Monitor
+        with self.assertRaises(PermissionError):
+            self.call(self.b,"monitor",admin=True,uid=self.a)
+        for invalid in (True,0,31,"7"):
+            with self.assertRaises(ValueError):
+                self.call(self.a,"monitor",days=invalid)
+        with patch.object(time,"time",return_value=datetime(2027,1,4,23,59).timestamp()):
+            self.call(self.a,"init")
+            self.call(self.b,"init")
+            self.call(self.b,"init")
+            self.call(self.b,"hall")
+            metric=self.server.monitor.begin(self.b,"discuss","openai",None)
+            self.server.monitor.end(metric,dict(data=dict(usage=[dict(input=13,output=3)],estimatedUsd=.01)),2,False)
+            entry=self.server.hall.begin(self.b,{"op":"generate"},"openai")
+            self.server.hall.failed(entry,False)  # projects made before metrics were introduced
+        with patch.object(time,"time",return_value=datetime(2027,1,5,0,1).timestamp()):
+            self.call(self.b,"init")
+            report=self.call(self.a,"monitor",days=7)
+            self.assertEqual(report["counts"]["visitors"],2)
+            self.assertEqual(report["counts"]["visit"],4)
+            self.assertEqual(report["daily"][-2]["visitors"],2)
+            self.assertEqual(report["daily"][-1]["visitors"],1)
+            self.assertEqual(report["results"]["generate_failed"],1)
+            self.assertEqual(report["spend"]["tokens"],16)
+            self.assertEqual(report["spend"]["usd"],.01)
+            self.assertEqual(self.call(self.a,"monitor",days=1)["counts"]["visit"],1)
+            self.assertEqual(self.call(self.a,"monitor",excludeOwner=True)["counts"]["visit"],3)
+            restored=Monitor(hall.Hall()).report(self.a,7,False)
+            self.assertEqual(report.pop("catalogSize"),0)
+            self.assertEqual(restored,report)
+            self.assertNotIn(self.token,json.dumps(report))
+            self.assertNotIn("credential",json.dumps(report))
+
+    def test_transcripts_private_untruncated_and_scoped_to_creator(self):
+        token=""
+        secret="sk-"+"private"*7
+        def talk(payload,**kwargs):
+            return "回复"*910,{"title":"第一个项目"}
+        self.ask.side_effect=talk
+        for i in range(11):
+            data=self.run_job(self.b,"discuss",message="发言"+str(i),session="same",concept=token)["data"]
+            token=data["concept"]
+        self.run_job(self.a,"discuss",message="另一位用户",session="same")
+        self.review.side_effect=topic.Rejected("拒绝")
+        self.run_job(self.b,"discuss",message="误发 "+secret,session="same")
+        groups=self.call(self.a,"conversations")["items"]
+        self.assertEqual(len(groups),2)
+        thread=next(t for t in groups if t["uid"]==self.b)
+        turns=self.call(self.a,"conversation",id=thread["id"])["items"]
+        self.assertEqual(len(turns),12)
+        self.assertEqual(turns[0]["message"],"发言0")
+        self.assertEqual(turns[0]["reply"],"回复"*910)
+        self.assertEqual(turns[-1]["status"],"blocked")
+        self.assertNotIn(secret,json.dumps(turns))
+        self.assertNotIn("另一位用户",json.dumps(turns,ensure_ascii=False))
+        for op in ("conversations","conversation","turnSource"):
+            with self.assertRaises(PermissionError):
+                self.call(self.b,op,id=thread["id"],uid=self.a,admin=True)
+
+    def test_failed_code_and_repair_survive_without_publication(self):
+        fake="sk-"+"fake"*8
+        def bad(payload,**kwargs):
+            return "正在修改",dict(simulation="function bad(){/*"+fake+"*/}",unknown=True)
+        self.ask.side_effect=bad
+        result=self.run_job(self.b,"generate",message="生成回声游戏",session="seed")
+        self.assertIn("error",result)
+        thread,=self.call(self.a,"conversations")["items"]
+        turn,=self.call(self.a,"conversation",id=thread["id"])["items"]
+        self.assertEqual(turn["status"],"failed")
+        output=self.call(self.a,"turnSource",id=turn["id"])
+        self.assertEqual([s["stage"] for s in output["steps"]],["simulation","repair"])
+        self.assertIn("function bad",output["steps"][0]["patch"]["simulation"])
+        self.assertNotIn(fake,json.dumps(output))
+        self.assertFalse(output["files"])
+        self.assertFalse(self.call(self.a,"hall")["items"])
+
     def test_review_precedes_creation_and_failures_are_private(self):
         self.review.side_effect=topic.Rejected("拒绝")
         for op in ("generate","discuss"):
@@ -97,6 +175,11 @@ class HallTest(unittest.TestCase):
         self.ask.assert_not_called()
         self.assertEqual(self.call(self.b,"records")["items"][0]["status"],"failed")
         self.assertEqual(self.call(self.b,"library")["items"],[])
+        stats=self.call(self.a,"monitor")
+        self.assertEqual(stats["counts"]["blocked"],2)
+        self.assertEqual(stats["counts"]["messages"],3)
+        self.assertEqual(stats["results"]["generate_failed"],1)
+        self.assertNotIn("非游戏",json.dumps(stats,ensure_ascii=False))
 
     def test_playable_draft_private_editor_and_restart(self):
         concept=self.run_job(self.b,"discuss",message="私人想法")["data"]
@@ -132,6 +215,30 @@ class HallTest(unittest.TestCase):
         self.assertEqual(self.call(self.b,"load",game=project["game"])["pkg"]["game"]["title"],"声波港")
         latest,=self.call(self.a,"hall")["items"]
         self.assertEqual(latest["title"],"声波港")
+        report=self.call(self.a,"monitor")
+        for field,expected in dict(created=1,updated=1,saved=1,author=2,generate=1,blocked=1,
+                                   discuss=1,messages=4,arcade=1,players=1,authors=1).items():
+            self.assertEqual(report["counts"][field],expected,field)
+        self.assertEqual(len(report["jobs"]),4)
+        self.assertEqual(len(report["games"]),1)
+        self.assertEqual(report["games"][0]["title"],"声波港")
+        self.assertEqual(report["games"][0]["opens"],1)
+        for secret in ("私人想法",project["draft"],"改名",concept["concept"]):
+            self.assertNotIn(secret,json.dumps(report,ensure_ascii=False))
+        thread,=self.call(self.a,"conversations")["items"]
+        turns=self.call(self.a,"conversation",id=thread["id"])["items"]
+        self.assertEqual([r["op"] for r in turns],["discuss","generate","author","author","commit"])
+        self.assertEqual(self.call(self.a,"turnSource",id=turns[0]["id"])["brief"],concept["brief"])
+        version=self.call(self.a,"turnSource",id=turns[1]["id"])
+        self.assertEqual(set(version["files"]),{"simulation.js","assets.js","view.js","game.json","tests/replay.json"})
+        self.assertEqual([s["stage"] for s in version["steps"]],["simulation","presentation"])
+        self.assertEqual(json.loads(version["files"]["game.json"])["title"],"回声环")
+        edit=self.call(self.a,"turnSource",id=turns[3]["id"])
+        self.assertIn("声波港",edit["changes"]["game.json"])
+        self.assertIn("回声环",edit["changes"]["game.json"])
+        self.assertEqual(self.call(self.a,"turnSource",id=turns[4]["id"])["files"],edit["files"])
+        from agent.transcript import Archive
+        self.assertEqual(Archive(hall.Hall()).read(self.a,dict(op="turnSource",id=turns[1]["id"])),version)
         saved=hall.Hall()
         self.assertEqual(saved.identify(self.token),(self.a,None))
         self.assertEqual(saved.play(self.b,item["id"]),first["pkg"])

@@ -70,7 +70,12 @@ def validate(config):
     return dict(provider=config["provider"],chat=config["chat"],code=config["code"],codexModel=model,reserve=reserve)
 
 
+SERVER_SERVICE=None
+
+
 def load():
+    if SERVER_SERVICE:
+        return dict(DEFAULTS,provider=SERVER_SERVICE)
     try:
         raw=json.loads(settings_path().read_text("utf-8"))
     except FileNotFoundError:

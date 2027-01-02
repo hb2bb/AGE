@@ -5,7 +5,7 @@
   const actions={generate:"生成",author:"修改",commit:"保存",local:"已保存"};
   const states={ready:"可试玩",failed:"未完成",pending:"处理中",interrupted:"已中断",blocked:"话题未通过",unchanged:"无改动"};
   const clock=new Intl.DateTimeFormat("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
-  let entries=[],personal=false,slot,serial=0,wasRunning=false;
+  let entries=[],personal=false,slot,serial=0,wasRunning=false,timer;
   function badge(game){
     // Small deterministic pixel emblems, no execution of game scripts while browsing.
     const art=el("canvas","badge");
@@ -78,6 +78,16 @@
       entries=data.items;render();
     }catch(e){if(version===serial)$("hallInfo").textContent=e.message}
   }
+  async function sync(){
+    if(!hall.open||personal||cabinet.open||document.hidden)return;
+    const version=serial;
+    try{
+      const latest=entries.reduce((id,item)=>Math.max(id,item.id),0);
+      const data=await api("hallSync",{latest:latest||null});
+      if(version!==serial||data.unchanged)return;
+      entries=data.items;render();
+    }catch{/* Keep the last catalog available until the next refresh. */}
+  }
   function refresh(){
     const cover=$("publicCover");
     cover.textContent=slot.error||(!slot.ready?"正在启动…":slot.paused?"点击继续":"");
@@ -86,6 +96,12 @@
   async function launch(item){
     const version=++serial;
     $("playTitle").textContent=item.title;
+    $("viewOrigin").hidden=!(admin&&item.thread&&item.turn);
+    $("viewOrigin").onclick=()=>{
+      if(!admin||!item.thread)return;
+      if(slot?.running)slot.pause();
+      showTranscript(item.thread,item.turn);
+    };
     $("playHint").textContent=item.detail;
     $("publicCover").textContent="正在打开游戏…";$("publicCover").hidden=false;
     $("playReset").disabled=$("playMute").disabled=true;
@@ -112,6 +128,7 @@
     wasRunning=player.running;
     if(wasRunning)player.pause();
     hall.showModal();list(false);
+    if(shared)timer=setInterval(sync,10000);
   };
   function identity(open){
     $("identity").hidden=!open;
@@ -129,7 +146,7 @@
     finally{$("recover").disabled=false;$("recoveryCode").value=""}
   };
   $("leaveHall").onclick=()=>hall.close();
-  hall.onclose=()=>{identity(false);serial++;if(wasRunning&&player.paused&&!document.hidden)player.pause()};
+  hall.onclose=()=>{clearInterval(timer);identity(false);serial++;if(wasRunning&&player.paused&&!document.hidden)player.pause()};
   $("latest").onclick=()=>list(false);
   $("journal").onclick=()=>list(true);
   filter.oninput=render;
