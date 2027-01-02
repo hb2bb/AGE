@@ -26,7 +26,7 @@ if config.exists() or include.exists():
 secret=secrets.token_hex(32)
 lines=[f"AGE_ORIGIN={args.origin}",f"AGE_ADMIN={args.admin}",f"AGE_GODOT={args.godot}",
        f"AGE_PROVIDER={args.provider}",f"AGE_PROXY_SECRET={secret}"]
-for service in ["DEEPSEEK"]+(["OPENAI"] if args.provider=="openai" else []):
+for service in ["OPENAI"]+(["DEEPSEEK"] if args.provider=="deepseek" else []):
     key=getpass(f"{service}_API_KEY: ").strip()
     if not re.fullmatch("sk-[a-zA-Z0-9_-]{12,250}",key):
         p.error("Invalid key format.")

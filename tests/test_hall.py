@@ -12,11 +12,13 @@ from tests.test_webstudio import respond
 
 class TopicTest(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.object(provider,"credential",return_value="credential-only"))
+        self.enterContext(patch.object(provider,"selected",return_value=dict(provider.DEFAULTS,provider="deepseek")))
+        self.credential=self.enterContext(patch.object(provider,"credential",return_value="credential-only"))
         self.transport=self.enterContext(patch.object(provider,"request"))
 
-    def decision(self,answer,finish="stop"):
-        self.transport.return_value=dict(choices=[dict(finish_reason=finish,message=dict(content=answer))])
+    def decision(self,answer,finish="completed"):
+        self.transport.return_value=dict(status=finish,output=[
+            dict(type="message",content=[dict(type="output_text",text=answer)])])
         topic.review("discuss","选 B",{"idea":"回声探路"},[{"role":"我","text":"做游戏"}],"回声环")
 
     def test_structured_gate_and_no_author_credentials(self):
@@ -24,18 +26,37 @@ class TopicTest(unittest.TestCase):
         key,request,timeout=self.transport.call_args.args
         self.assertEqual(key,"credential-only")
         self.assertNotIn(key,json.dumps(request))
-        self.assertEqual(request["model"],provider.FLASH)
-        self.assertEqual(json.loads(request["messages"][1]["content"])["message"],"选 B")
+        self.assertEqual(self.credential.call_args.kwargs["service"],"openai")
+        self.assertTrue(self.transport.call_args.kwargs["openai"])
+        self.assertEqual(request["model"],"gpt-6-luna")
+        self.assertFalse(request["store"])
+        self.assertTrue(request["text"]["format"]["strict"])
+        self.assertEqual(request["text"]["format"]["schema"]["required"],["allow"])
+        self.assertEqual(json.loads(request["input"])["message"],"选 B")
         with self.assertRaises(topic.Rejected):
             self.decision('{"allow":false}')
         for reply in ['{"allow":1}','{"allow":"true"}','{"allow":true,"reply":"text"}',"not json"]:
             with self.assertRaisesRegex(ValueError,"审核暂不可用"):
                 self.decision(reply)
         with self.assertRaisesRegex(ValueError,"审核暂不可用"):
-            self.decision('{"allow":true}',"length")
+            self.decision('{"allow":true}',"incomplete")
         self.transport.side_effect=provider.RequestError("private failure")
         with self.assertRaisesRegex(ValueError,"审核暂不可用"):
             topic.review("generate","游戏",{},[])
+
+    def test_missing_openai_key_never_falls_back_to_deepseek(self):
+        self.credential.side_effect=provider.RequestError("private failure")
+        with self.assertRaisesRegex(ValueError,"Luna.*OpenAI"):
+            topic.review("generate","开始制作",{"idea":"解谜"},[])
+        self.credential.assert_called_once()
+        self.transport.assert_not_called()
+
+    def test_refusal_and_mixed_outputs_do_not_allow(self):
+        refusal=dict(type="refusal",refusal="no")
+        for parts in ([refusal],[refusal,dict(type="output_text",text='{"allow":true}')]):
+            self.transport.return_value=dict(status="completed",output=[dict(type="message",content=parts)])
+            with self.assertRaisesRegex(ValueError,"审核暂不可用"):
+                topic.review("author","继续",{},[])
 
     def test_keys_never_reach_reviewer(self):
         with self.assertRaises(topic.Rejected):
