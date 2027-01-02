@@ -12,7 +12,7 @@ FILES+=["agent/"+n+".py" for n in """
 __init__ age balance content creative designer dialog gameplay hall js_worker monitor parts provider
 publish qa sdk shared simulate source systems topic transcript webstudio workspace""".split()]
 FILES+=["web/static/"+n for n in """
-app.js covers.js export.js hall.js index.html license.txt logo.svg monitor.css monitor.js player.js studio.css
+admin.html ui.js app.js covers.js export.js hall.js index.html license.txt logo.svg monitor.css monitor.js player.js studio.css
 transcript.css transcript.js vm.js""".split()]
 FILES+=[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/"engine").rglob("*.gd"))]
 

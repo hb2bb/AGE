@@ -1,6 +1,6 @@
 # AGE 1.1 运行边界
 
-agent/webstudio.py 仅监听回环地址，校验 Host、Origin 和静态文件白名单。默认本机版用浏览器 Cookie。共享入口 agent/shared.py 要求 HTTPS 认证代理逐请求覆盖身份头并提供代理凭据，独立数据目录用 server_accounts 映射账号，预留管理员。禁用本机身份恢复、网页管理密钥与 CLI。归档先于排队，每账号只受理一个在途任务。published_turns 将验证成功的大厅版本和归档轮次绑定，仅管理员读取关联标识。详见[共享服务](server.md)和 tests/test_shared.py。
+agent/webstudio.py 仅监听回环地址，校验 Host、Origin 和静态文件白名单。默认本机版用浏览器 Cookie。共享入口 agent/shared.py 要求 HTTPS 认证代理逐请求覆盖身份头并提供代理凭据，独立数据目录用 server_accounts 映射账号，预留管理员。禁用本机身份恢复、网页管理密钥与 CLI。归档先于排队，每账号只受理一个在途任务。published_turns 将验证成功的大厅版本和归档轮次绑定，仅管理后台提供关联标识。后台 `/admin` 单独加载管理页面与资源，使用 `/api/admin` 查询统计、会话和代码。前台 `/api` 不接受管理操作。两端共享同一数据库和身份校验，后台不调用工作台初始化或试玩接口。本机首次打开管理页时由 `/api/admin-session` 确认已有本机作者身份，再发放限定于 `/admin` 的会话 Cookie。共享版以认证代理确认的管理员账号授权。详见[共享服务](server.md)和 tests/test_shared.py。
 
 网页工作台沿用桌面版的讨论、开发、验证与保存入口。每个服务同时执行一个创作任务。Web Worker 在两套独立的 QuickJS WASM 上下文运行相同的模拟和绘图协议。Canvas、音效与键盘指针输入由网页管理。离线 HTML 只嵌入当前游戏运行数据和播放器。[网页使用说明](web.md)。
 

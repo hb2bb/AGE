@@ -39,7 +39,7 @@ class SharedTest(unittest.TestCase):
         hdr={"Host":self.server.host,"Origin":self.origin,"Content-Type":"application/json",
              "X-Age":"studio","X-AGE-Proxy":self.key,"X-AGE-User":user,**(headers or {})}
         try:
-            conn.request("POST","/api",json.dumps(dict(op=op,archiveNotice=1,**data)),hdr)
+            conn.request("POST","/api/admin" if op in webstudio.ADMIN_OPS else "/api",json.dumps(dict(op=op,archiveNotice=1,**data)),hdr)
             res=conn.getresponse()
             body=json.loads(res.read())
             self.assertIsNone(res.getheader("Set-Cookie"))
@@ -96,7 +96,10 @@ class SharedTest(unittest.TestCase):
         self.start()
         self.assertEqual(first["creatorId"],self.call("alice","init")["creatorId"])
         self.assertTrue(self.call("alice","library")["items"])
-        record,=self.call("owner","hall")["items"]
+        listing,=self.call("owner","hall")["items"]
+        self.assertNotIn("thread",listing)
+        self.assertNotIn("alice",str(listing))
+        record,=self.call("owner","monitor")["games"]
         self.assertEqual(record["creator"],"alice")
         turns=self.call("owner","conversation",id=record["thread"])["items"]
         self.assertEqual([r["message"] for r in turns],["回声游戏需求","实现游戏"])

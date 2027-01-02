@@ -1,4 +1,5 @@
 "use strict";
+const aiNames={openai:"Astra 6.3 · 中",deepseek:"DeepSeek",codex_api:"Codex API",codex:"Codex CLI"};
 let showTranscript;
 (()=>{
   const chats=$("transcripts"),code=$("turnCode"),list=$("threadList"),log=$("threadLog");
@@ -127,7 +128,6 @@ let showTranscript;
     }catch(e){if(version===request)$("chatCount").textContent=e.message}
   }
   showTranscript=(thread,turn)=>{
-    if(!admin)return;
     selected=thread;target=turn;
     chats.showModal();load();
   };

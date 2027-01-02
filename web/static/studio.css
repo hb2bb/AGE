@@ -158,7 +158,7 @@ h3{font-size:14px;color:#c7b3fa;margin:12px 0 4px}
 
 /* Game gallery */
 body.home{--inset:max(5vw,calc((100vw - 1450px) / 2));overflow-y:auto;height:auto;min-height:100dvh;background:#101015}
-body:not(.home) :is(#arcade,#creator,#leaveHall,#monitor),.home :is(main,#switch,#draftMark,#hall,.separator){display:none}
+body:not(.home) :is(#arcade,#creator,#leaveHall),.home :is(main,#switch,#draftMark,#hall,.separator){display:none}
 .home .mast{padding:0 var(--inset);height:74px;position:sticky;top:0;gap:10px;z-index:4;background:#141419f7;backdrop-filter:blur(14px);border-color:#ffffff10}
 .home .mast .brand{display:flex;gap:5px;font-size:22px}
 .home .mast .brand b,.home .mast .brand span{display:block}

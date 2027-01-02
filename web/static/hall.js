@@ -113,12 +113,6 @@ const gallery=(()=>{
   async function launch(item){
     const version=++serial;
     $("playTitle").textContent=item.title;
-    $("viewOrigin").hidden=!(admin&&item.thread&&item.turn);
-    $("viewOrigin").onclick=()=>{
-      if(!admin||!item.thread)return;
-      if(slot?.running)slot.pause();
-      showTranscript(item.thread,item.turn);
-    };
     $("playHint").textContent=item.detail;
     $("publicCover").textContent="正在打开游戏…";$("publicCover").hidden=false;
     $("playReset").disabled=$("playMute").disabled=true;
@@ -142,8 +136,6 @@ const gallery=(()=>{
   cabinet.onclose=()=>{serial++;slot?.stop()};
   function route(home,push){
     document.body.classList.toggle("home",home);
-    $("monitor").hidden=!(home&&admin&&$("monitor").dataset.allowed);
-    if(!home&&$("stats").open)$("stats").close();
     $("newLabel").textContent=home?"创作游戏":"新建游戏";
     document.title=(home?"游戏大厅":$("name").textContent)+" · AGE Studio";
     const hash=home?"":"#studio";

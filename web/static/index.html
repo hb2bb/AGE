@@ -7,11 +7,8 @@
 <title>AGE Studio · 游戏创作</title>
 <link rel="icon" href="/logo.svg">
 <link rel="stylesheet" href="/studio.css">
-<link rel="stylesheet" href="/monitor.css">
-<link rel="stylesheet" href="/transcript.css">
+<script defer src="/ui.js"></script>
 <script defer src="/player.js"></script><script defer src="/app.js"></script><script defer src="/export.js"></script><script defer src="/covers.js"></script><script defer src="/hall.js"></script>
-<script defer src="/monitor.js"></script>
-<script defer src="/transcript.js"></script>
 </head>
 <body class="home">
 <header class="mast">
@@ -20,7 +17,6 @@
   <button id="switch" class="bare" title="切换项目"><i data-icon="pad"></i><span id="name">游戏工作台</span><i data-icon="down"></i></button>
   <span id="draftMark" hidden>草稿</span>
   <div class="spacer"></div>
-  <button hidden class="bare" id="monitor" title="运营统计" aria-label="运营统计"><i data-icon="gauge"></i><span>运营统计</span></button>
   <button class="bare" id="hall" title="游戏大厅" aria-label="游戏大厅"><i data-icon="pad"></i><span>游戏大厅</span></button>
   <button class="bare" id="library" aria-label="我的游戏"><i data-icon="folder"></i><span>我的游戏</span></button>
   <button id="leaveHall" class="bare" hidden title="继续创作" aria-label="继续创作"><i data-icon="arrow"></i><span>继续创作</span></button>
@@ -94,65 +90,6 @@
   <p>创作和审核服务会收到相关需求、近期对话或项目资料。请勿输入密钥或隐私信息。</p>
   <p>验证通过的游戏会在大厅共享，包含运行代码与资源。其他玩家看不到你的对话。</p>
 </dialog>
-<dialog id="stats" aria-labelledby="statsTitle">
-  <div class="title">
-    <h2 id="statsTitle">运营统计</h2><span class="tag">仅管理员</span><div class="spacer"></div>
-    <button class="icon" id="statsRefresh" title="刷新统计"><i data-icon="reset"></i></button>
-    <button class="icon" id="statsClose" title="关闭统计"><i data-icon="x"></i></button>
-  </div>
-  <div class="statControls">
-    <div class="segment" id="ranges">
-      <button data-days="1">今天</button><button class="active" data-days="7">近 7 天</button><button data-days="30">近 30 天</button>
-    </div>
-    <label><input id="excludeOwner" type="checkbox"> 排除管理员</label>
-    <div class="spacer"></div>
-    <button class="outline" hidden id="openTranscripts"><i data-icon="chat"></i>对话与代码</button>
-    <button class="outline" id="statsExport" disabled><i data-icon="download"></i>导出日报</button>
-  </div>
-  <p id="statStatus" role="status"></p>
-  <div id="statContent">
-    <div id="statCards"></div>
-    <div class="statsMiddle">
-      <section class="statPanel">
-        <div class="title"><h3>每日趋势</h3><select id="statSeries" aria-label="趋势指标">
-          <option value="visitors">访客人数</option><option value="visit">访问次数</option>
-          <option value="messages">AI 交互</option><option value="created">新游戏</option><option value="arcade">打开试玩</option>
-        </select></div>
-        <div id="trend"></div>
-      </section>
-      <section class="statPanel"><div class="title"><h3>制作情况</h3><small id="success"></small></div><div id="production"></div></section>
-    </div>
-    <div id="spend"></div>
-    <section class="statPanel">
-      <div id="statTabs" class="segment"><button data-list="recent" class="active">交互动态</button><button data-list="jobs">制作任务</button><button data-list="users">访客</button><button data-list="games">作品</button></div>
-      <div id="statTable"></div>
-    </section>
-    <p id="statHelp"></p>
-  </div>
-</dialog>
-<dialog id="transcripts" aria-labelledby="transcriptHeading">
-  <div class="title"><h2 id="transcriptHeading">对话与代码</h2><span class="tag">仅管理员</span><div class="spacer"></div>
-    <button class="icon" id="reloadChats" title="刷新对话"><i data-icon="reset"></i></button>
-    <button class="icon" id="closeChats" title="返回统计"><i data-icon="x"></i></button>
-  </div>
-  <div class="archiveFilters">
-    <select id="actorFilter" aria-label="筛选创作者"><option value="">全部创作者</option></select>
-    <input type="search" id="chatFilter" maxlength="100" placeholder="搜索作品或会话名" aria-label="搜索作品或会话名">
-    <span id="chatCount" role="status"></span>
-  </div>
-  <div class="archiveGrid">
-    <div id="threadList" aria-label="会话列表"></div>
-    <div id="threadLog" aria-label="完整对话"></div>
-  </div>
-</dialog>
-<dialog id="turnCode" aria-labelledby="codeHeading">
-  <div class="title"><h2 id="codeHeading">本轮生成内容</h2><div class="spacer"></div>
-    <button class="icon" id="closeCode" title="返回对话"><i data-icon="x"></i></button>
-  </div>
-  <div id="codeModes" class="segment"></div>
-  <div class="sourceBar"><select id="fileChoice" aria-label="选择文件"></select><span id="sourceInfo"></span></div>
-  <pre id="fileBody" tabindex="0"></pre>
-</dialog>
 <dialog id="ai" aria-labelledby="aiTitle">
   <div class="title"><h2 id="aiTitle">AI 设置</h2><button class="icon" id="aiClose" title="关闭"><i data-icon="x"></i></button></div>
   <p>网页和桌面共用本机设置。发送需求时，所选服务会收到本轮对话与相关项目资料。</p>
@@ -203,7 +140,6 @@
 </section>
 <dialog id="cabinet" aria-labelledby="playTitle">
   <div class="title"><h2 id="playTitle"></h2><div class="spacer"></div>
-    <button class="outline" id="viewOrigin" hidden>创作记录</button>
     <button class="icon" id="playMute" title="静音"><i data-icon="volume"></i></button>
     <button class="icon" id="playReset" title="重新开始"><i data-icon="reset"></i></button>
     <button class="icon" id="backHall" title="返回大厅"><i data-icon="x"></i></button>

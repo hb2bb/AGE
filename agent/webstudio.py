@@ -1,7 +1,7 @@
 """Loopback-only browser workbench. The browser runs games in QuickJS WASM."""
 import argparse
 from collections import deque
-from http.cookies import SimpleCookie
+from http.cookies import CookieError, SimpleCookie
 import sqlite3
 import http.client
 import json
@@ -18,10 +18,12 @@ else:
 
 ROOT = age.ROOT / "web/static"
 FILES = {"index.html":"text/html","studio.css":"text/css","app.js":"text/javascript",
-         "monitor.js":"text/javascript","monitor.css":"text/css",
-         "transcript.js":"text/javascript","transcript.css":"text/css",
+         "ui.js":"text/javascript",
          "covers.js":"text/javascript","hall.js":"text/javascript","export.js":"text/javascript","player.js":"text/javascript","vm.js":"text/javascript","license.txt":"text/plain",
          "logo.svg":"image/svg+xml"}
+ADMIN_FILES={"admin.html":"text/html","monitor.js":"text/javascript","monitor.css":"text/css",
+             "transcript.js":"text/javascript","transcript.css":"text/css"}
+ADMIN_OPS=("monitor","conversations","conversation","turnSource")
 ABI = {"base": js_worker.BASE, "sim": js_worker.SIM, "view": js_worker.VIEW}
 
 
@@ -181,8 +183,8 @@ class Studio(ThreadingHTTPServer):
             for table in ("journal","job_stats","transcript_turns"):
                 db.execute(f"UPDATE {table} SET status='interrupted' WHERE status='pending'")
 
-    def catalog(self,uid):
-        entries=self.hall.entries(uid,False,[] if self.gateway else saved_games())
+    def catalog(self,uid,*,management=False):
+        entries=self.hall.entries(uid,False,[] if self.gateway else saved_games(),management=management)
         published={item["game"] for item in entries}
         for slug,pkg in self.examples.items():
             if slug not in published:
@@ -200,14 +202,23 @@ class Studio(ThreadingHTTPServer):
         if op=="monitor":
             exclude=req.get("excludeOwner",False)
             report=self.monitor.report(uid,req.get("days",7),exclude)
+            if self.gateway:
+                report["shared"]=True
+            catalog=self.catalog(uid,management=True)
+            indexed={item["game"]:item for item in report["games"]}
             if not exclude:
-                catalog=self.catalog(uid)
                 report["catalogSize"]=len(catalog)
-                indexed={item["game"]:item for item in report["games"]}
-                for item in catalog:
-                    if item["game"] not in indexed:
-                        report["games"].append(dict(game=item["game"],title=item["title"],stamp=None,
-                                                    saves=0,updates=0,opens=0,players=0))
+            for item in catalog:
+                game=indexed.get(item["game"])
+                if game is None:
+                    if exclude:
+                        continue
+                    game=dict(game=item["game"],title=item["title"],stamp=None,
+                              saves=0,updates=0,opens=0,players=0)
+                    report["games"].append(game)
+                game["creator"]=item["creator"]
+                if item.get("thread"):
+                    game.update(thread=item["thread"],turn=item["turn"])
             with self.lock:
                 if self.waiting:
                     report["queued"]=sum(1 for _,actor,*_ in self.waiting if not exclude or actor!=hall.OWNER)
@@ -218,7 +229,7 @@ class Studio(ThreadingHTTPServer):
             return report
         if op=="init":
             data=dict(abi=ABI,items=self.hall.private(uid,library()),codex=self.codex,ai=provider.public(),
-                      shared=bool(self.gateway),creator=self.hall.display(uid),admin=uid==hall.OWNER,creatorId=uid,monitor=uid==hall.OWNER,archive=True)
+                      shared=bool(self.gateway),creator=self.hall.display(uid),admin=uid==hall.OWNER,creatorId=uid,archive=True)
             self.monitor.visit(uid,"visit")
             return data
         if op in ("hall","hallSync","records"):
@@ -363,6 +374,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(body)))
         self.send_header("Cache-Control","no-store")
         if getattr(self,"new_token",None):
+            self.send_header("Set-Cookie",f"{self.server.hall.cookie}=; Path=/admin; Max-Age=0; HttpOnly; SameSite=Strict")
             self.send_header("Set-Cookie",f"{self.server.hall.cookie}={self.new_token}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=31536000")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Referrer-Policy","no-referrer")
@@ -383,11 +395,50 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-AGE-Hall","1")
         self.send_header("X-AGE-Monitor","1")
         self.send_header("X-AGE-Archive","1")
+        self.send_header("X-AGE-Admin-Page","1")
         self.end_headers()
 
+    def redirect(self,target,token=None):
+        self.send_response(303)
+        self.send_header("Location",target)
+        self.send_header("Cache-Control","no-store")
+        if token:
+            self.send_header("Set-Cookie",f"{self.server.hall.cookie}={token}; Path=/admin; HttpOnly; SameSite=Strict")
+        self.end_headers()
+
+    def admin_page(self):
+        # The original local identity cookie is confined to /api. Verify it there
+        # before granting a session cookie scoped to the standalone admin UI.
+        bootstrap=self.path=="/api/admin-session"
+        gateway=self.server.gateway
+        try:
+            if gateway:
+                if bootstrap or self.headers["X-AGE-User"]!=gateway.admin:
+                    raise PermissionError()
+            else:
+                cookie=SimpleCookie(self.headers.get("Cookie","")).get(self.server.hall.cookie)
+                if not cookie and self.path in ("/admin","/admin/"):
+                    return self.redirect("/api/admin-session")
+                if not cookie or self.server.hall.identify(cookie.value)[0]!=hall.OWNER:
+                    raise PermissionError()
+                if bootstrap:
+                    return self.redirect("/admin",cookie.value)
+        except (PermissionError,ValueError,CookieError):
+            return self.respond("仅限管理员访问。请使用管理员账号或本机作者的浏览器。".encode(),"text/plain",403)
+        except sqlite3.Error:
+            return self.respond({},code=503)
+        name="admin.html" if self.path in ("/admin","/admin/") else self.path[7:]
+        if name not in ADMIN_FILES:
+            return self.respond({},code=404)
+        self.respond((ROOT/name).read_bytes(),ADMIN_FILES[name])
+
     def do_GET(self):
+        if not self.allowed():
+            return self.respond({},code=404)
+        if self.path in ("/admin","/api/admin-session") or self.path.startswith("/admin/"):
+            return self.admin_page()
         name="index.html" if self.path=="/" else self.path[1:]
-        if not self.allowed() or name not in FILES:
+        if name not in FILES:
             return self.respond({},code=404)
         self.respond((ROOT/name).read_bytes(),FILES[name])
 
@@ -397,17 +448,27 @@ class Handler(BaseHTTPRequestHandler):
             age.check(0<=length<=140000,"请求过大")
             self.connection.settimeout(10)
             body=self.rfile.read(length)
-            if (not self.allowed() or self.headers.get_all("Origin")!=[self.server.origin] or self.path!="/api"
+            if (not self.allowed() or self.headers.get_all("Origin")!=[self.server.origin] or self.path not in ("/api","/api/admin")
                     or self.headers.get("Content-Type")!="application/json" or self.headers.get("X-Age")!="studio"):
                 return self.respond({},code=403)
             req=json.loads(body,parse_constant=lambda s:int(s))
             age.check(isinstance(req,dict),"请求格式错误")
+            management=self.path=="/api/admin"
+            if management!=(req["op"] in ADMIN_OPS):
+                raise PermissionError()
             if self.server.gateway:
                 uid=self.server.gateway.login(self.server.hall,self.headers["X-AGE-User"])
             else:
                 cookies=SimpleCookie(self.headers.get("Cookie",""))
                 cookie=cookies.get(self.server.hall.cookie)
-                uid,self.new_token=self.server.hall.identify(cookie.value if cookie else "",req["op"]=="init")
+                try:
+                    uid,self.new_token=self.server.hall.identify(cookie.value if cookie else "",req["op"]=="init")
+                except ValueError:
+                    if management:
+                        raise PermissionError() from None
+                    raise
+            if management and uid!=hall.OWNER:
+                raise PermissionError()
             if req["op"] in monitor.AI:
                 age.check(req.get("archiveNotice")==1,"创作记录规则已更新，请刷新页面查看后再发送。")
             if req["op"]=="recover" and not self.server.gateway:
@@ -420,7 +481,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(dict(error="无权查看此页面。"),code=403)
         except sqlite3.Error:
             self.respond(dict(error="暂时无法读写游戏大厅，请检查服务存储。"),code=503)
-        except (ValueError,KeyError,TypeError,OSError,RecursionError) as exc:
+        except (ValueError,KeyError,TypeError,OSError,RecursionError,CookieError) as exc:
             self.respond(dict(error=str(exc)[:280]),code=400)
 
 
@@ -428,7 +489,9 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--port",type=int,default=8731)
     p.add_argument("--no-open",action="store_true")
-    p.add_argument("--settings",action="store_true")
+    view=p.add_mutually_exclusive_group()
+    view.add_argument("--settings",action="store_true")
+    view.add_argument("--admin",action="store_true",help="Open the administrator dashboard")
     p.add_argument("--recover",type=int,metavar="CREATOR_ID",help="Issue a local one-use identity recovery code")
     args=p.parse_args()
     if args.recover is not None:
@@ -437,7 +500,7 @@ def main():
         except ValueError as exc:
             p.error(str(exc))
         return
-    target="/#ai" if args.settings else "/"
+    target="/admin" if args.admin else "/#ai" if args.settings else "/"
     if not args.no_open and args.port:
         for port in ([8731,8732,8733] if args.port==8731 else [args.port]):
             args.port=port
@@ -447,7 +510,7 @@ def main():
                 res=conn.getresponse()
                 if res.getheader("X-AGE-Web")!="1":
                     break
-                if res.getheader("X-AGE-Archive")=="1":
+                if res.getheader("X-AGE-Admin-Page")=="1":
                     webbrowser.open("http://127.0.0.1:"+str(port)+target)
                     return
             except (OSError,http.client.HTTPException):

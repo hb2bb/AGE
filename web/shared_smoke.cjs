@@ -14,7 +14,7 @@ const {strict:assert}=require("assert");
     assert.equal(await p.locator("#notice,#connection,.compose .foot").count(),0);
     assert.match(await p.textContent("#privacyText"),/服务器按账号/);
     assert.ok(!await p.isVisible("#ai"));
-    assert.equal(await p.isVisible("#monitor"),user==="operator");
+    assert.equal(await p.locator("#monitor,#stats,#transcripts,#turnCode").count(),0);
     return p;
   }
   try{
@@ -35,12 +35,13 @@ const {strict:assert}=require("assert");
     await card.click();
     await bob.waitForSelector("#publicCover",{state:"hidden"});
     assert.ok(!await bob.isVisible("#viewOrigin"));
+    assert.equal((await bob.goto(origin+"/admin")).status(),403);
+    assert.equal((await bob.goto(origin+"/admin/monitor.js")).status(),403);
     const owner=await login("operator");
-    await owner.click("#new");
-    assert.ok(!await owner.isVisible("#monitor"));
-    await owner.click("#hall");
-    await owner.locator("#cards .hallCard").filter({hasText:"alice"}).click();
-    await owner.click("#viewOrigin");
+    assert.equal((await owner.goto(origin+"/admin")).status(),200);
+    await owner.waitForSelector("#trend svg");
+    await owner.click('[data-list="games"]');
+    await owner.locator("#statTable tr").filter({hasText:"alice"}).locator(".viewOrigin").click();
     await owner.waitForSelector(".linkedTurn");
     assert.match(await owner.innerText("#threadLog"),/我想做一个回声游戏/);
     await owner.locator(".linkedTurn button").click();

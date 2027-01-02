@@ -36,14 +36,33 @@ class BrowserTest(unittest.TestCase):
         self.addCleanup(server.server_close)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         self.addCleanup(server.shutdown)
-        def request(path,method="GET",**extra):
+        def request(path,method="GET",op="init",**extra):
             conn=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=3)
             headers={"Origin":server.origin,"Content-Type":"application/json","X-Age":"studio",**extra}
-            conn.request(method,path,'{"op":"init"}' if method=="POST" else None,headers)
+            conn.request(method,path,json.dumps(dict(op=op)) if method=="POST" else None,headers)
             res=conn.getresponse()
             out=(res.status,res.read())
             conn.close()
             return out
+        _,owner=server.hall.identify("",True)
+        _,guest=server.hall.identify("",True)
+        auth={"Cookie":server.hall.cookie+"="+owner}
+        other={"Cookie":server.hall.cookie+"="+guest}
+        self.assertEqual(request("/api/admin-session",**other)[0],403)
+        self.assertEqual(request("/api/admin-session",**auth)[0],303)
+        self.assertEqual(request("/admin",**auth)[0],200)
+        self.assertEqual(request("/admin",**other)[0],403)
+        for filename in web.ADMIN_FILES:
+            self.assertEqual(request("/"+filename)[0],404)
+            self.assertEqual(request("/admin/"+filename,**other)[0],403)
+            self.assertEqual(request("/admin/"+filename,**auth)[0],200)
+        self.assertEqual(request("/api/admin","POST","init",**auth)[0],403)
+        self.assertEqual(request("/api/admin","POST","monitor")[0],403)
+        for op in web.ADMIN_OPS:
+            self.assertEqual(request("/api/admin","POST",op,**other)[0],403)
+            self.assertEqual(request("/api","POST",op,**auth)[0],403)
+        report=json.loads(request("/api/admin","POST","monitor",**auth)[1])
+        self.assertEqual(report["counts"].get("visit",0),0)
         for filename in web.FILES:
             self.assertEqual(request("/"+filename)[0],200)
         for path in ("/../games","/agent/dialog.py","/.age-studio","/node_modules"):

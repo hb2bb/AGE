@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14141b">
+<title>AGE 管理后台 · 运营概览</title>
+<link rel="icon" href="/logo.svg">
+<link rel="stylesheet" href="/admin/monitor.css">
+<link rel="stylesheet" href="/admin/transcript.css">
+<script defer src="/ui.js"></script>
+<script defer src="/admin/transcript.js"></script>
+<script defer src="/admin/monitor.js"></script>
+</head>
+<body data-api="/api/admin">
+<header class="adminBar">
+  <img src="/logo.svg" alt="" width="34" height="34"><b>AGE</b><span>管理后台</span>
+  <div class="spacer"></div>
+  <button class="outline" id="openTranscripts"><i data-icon="chat"></i>对话与代码</button>
+</header>
+<main id="stats" aria-labelledby="statsTitle">
+  <div class="title">
+    <h1 id="statsTitle">运营概览</h1><div class="spacer"></div>
+    <button class="icon" id="statsRefresh" title="刷新统计"><i data-icon="reset"></i></button>
+  </div>
+  <div class="statControls">
+    <div class="segment" id="ranges">
+      <button data-days="1">今天</button><button class="active" data-days="7">近 7 天</button><button data-days="30">近 30 天</button>
+    </div>
+    <label><input id="excludeOwner" type="checkbox"> 排除管理员</label>
+    <div class="spacer"></div>
+    <button class="outline" id="statsExport" disabled><i data-icon="download"></i>导出日报</button>
+  </div>
+  <p id="statStatus" role="status"></p>
+  <div id="statContent" hidden>
+    <div id="statCards"></div>
+    <div class="statsMiddle">
+      <section class="statPanel">
+        <div class="title"><h3>每日趋势</h3><select id="statSeries" aria-label="趋势指标">
+          <option value="visitors">访客人数</option><option value="visit">访问次数</option>
+          <option value="messages">AI 交互</option><option value="created">新游戏</option><option value="arcade">打开试玩</option>
+        </select></div>
+        <div id="trend"></div>
+      </section>
+      <section class="statPanel"><div class="title"><h3>制作情况</h3><small id="success"></small></div><div id="production"></div></section>
+    </div>
+    <div id="spend"></div>
+    <section class="statPanel">
+      <div id="statTabs" class="segment"><button data-list="recent" class="active">交互动态</button><button data-list="jobs">制作任务</button><button data-list="users">访客</button><button data-list="games">作品</button></div>
+      <div id="statTable"></div>
+    </section>
+    <p id="statHelp"></p>
+  </div>
+</main>
+<dialog id="transcripts" aria-labelledby="transcriptHeading">
+  <div class="title"><h2 id="transcriptHeading">对话与代码</h2><span class="tag">仅管理员</span><div class="spacer"></div>
+    <button class="icon" id="reloadChats" title="刷新对话"><i data-icon="reset"></i></button>
+    <button class="icon" id="closeChats" title="返回统计"><i data-icon="x"></i></button>
+  </div>
+  <div class="archiveFilters">
+    <select id="actorFilter" aria-label="筛选创作者"><option value="">全部创作者</option></select>
+    <input type="search" id="chatFilter" maxlength="100" placeholder="搜索作品或会话名" aria-label="搜索作品或会话名">
+    <span id="chatCount" role="status"></span>
+  </div>
+  <div class="archiveGrid">
+    <div id="threadList" aria-label="会话列表"></div>
+    <div id="threadLog" aria-label="完整对话"></div>
+  </div>
+</dialog>
+<dialog id="turnCode" aria-labelledby="codeHeading">
+  <div class="title"><h2 id="codeHeading">本轮生成内容</h2><div class="spacer"></div>
+    <button class="icon" id="closeCode" title="返回对话"><i data-icon="x"></i></button>
+  </div>
+  <div id="codeModes" class="segment"></div>
+  <div class="sourceBar"><select id="fileChoice" aria-label="选择文件"></select><span id="sourceInfo"></span></div>
+  <pre id="fileBody" tabindex="0"></pre>
+</dialog>
+</body></html>

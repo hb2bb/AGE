@@ -166,12 +166,12 @@ class Hall:
                           WHERE id=? AND uid=?""",
                        (game["id"],game["title"],game["controls"],rev,entry,uid))
 
-    def entries(self, uid, personal, saved):
+    def entries(self, uid, personal, saved, *, management=False):
         # Only metadata leaves the journal. No draft tokens, chat or settings in the catalog.
         with self.db() as db:
             fields = "id,uid,op,stamp,status,service,game,title,detail"
             table = "journal"
-            if uid == OWNER:
+            if management and uid == OWNER:
                 fields += ",thread,turn"
                 table += " LEFT JOIN published_turns ON entry=journal.id"
             if personal:
@@ -183,7 +183,7 @@ class Hall:
             for row in rows:
                 item = dict(row)
                 author = item.pop("uid")
-                item["creator"] = (f"创作者 {author:03d}" if self.gateway and uid != OWNER
+                item["creator"] = (f"创作者 {author:03d}" if self.gateway and not (management and uid == OWNER)
                                    else self.display(author))
                 if not personal:
                     item.pop("service")
