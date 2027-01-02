@@ -1,0 +1,18 @@
+services:
+  age-webstudio:
+    build: .
+    container_name: age-webstudio
+    restart: unless-stopped
+    ports:
+      - "${AGE_PUBLIC_PORT:-8731}:8731"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/data
+      - ./config:/root/.config/age-studio
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -I -H 'Host: 127.0.0.1:8731' http://127.0.0.1:8731/ >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -12,6 +12,9 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 
 
 class RequestError(subprocess.SubprocessError):
@@ -21,7 +24,7 @@ class RequestError(subprocess.SubprocessError):
 FLASH="deepseek-flash"
 PRO="deepseek-v4-pro"
 MODELS=(FLASH,PRO)
-OPENAI_MODEL="gpt-6.3-astra"
+OPENAI_MODEL=os.environ.get("AGE_OPENAI_MODEL","").strip() or "gpt-6.3-astra"
 OPENAI_EFFORT="medium"
 DEFAULTS=dict(provider="codex",chat=FLASH,code=PRO,codexModel="",reserve=0)
 # Keep the original "protected" field compatible with existing DeepSeek profiles.
@@ -220,24 +223,53 @@ def check_reserve(exe,reserve):
 
 
 def request(key,body,timeout,*,openai=False):
-    host,path,name=(("api.openai.com","/v1/responses","OpenAI") if openai else
-                    ("api.deepseek.com","/chat/completions","DeepSeek"))
-    conn=http.client.HTTPSConnection(host,timeout=timeout)
+    name="OpenAI" if openai else "DeepSeek"
+    base=os.environ.get("OPENAI_BASE_URL" if openai else "DEEPSEEK_BASE_URL","").strip()
+    if openai:
+        url=(base.rstrip("/")+("/responses" if base.rstrip("/").endswith("/v1") else "/v1/responses")) if base else "https://api.openai.com/v1/responses"
+    else:
+        url=(base.rstrip("/")+"/chat/completions") if base else "https://api.deepseek.com/chat/completions"
+    hint={400:"请求格式或上下文长度不符合模型要求",401:"密钥无效，请重新填写",402:"余额不足，请检查充值状态",
+          403:"访问被拒绝",422:"请检查模型或生成参数",429:"请求过于频繁，请稍后重试",
+          500:"服务暂时异常",503:"服务繁忙，请稍后重试"}
+    if openai:
+        hint[403]="请检查模型访问权限和 Responses 写入权限"
+        hint[404]="模型不可用，请检查项目权限"
+    payload_bytes=json.dumps(body,ensure_ascii=False).encode()
+    headers={"Content-Type":"application/json","Authorization":"Bearer "+key}
+    if os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or os.environ.get("HTTP_PROXY") or os.environ.get("http_proxy"):
+        req=urllib.request.Request(url,data=payload_bytes,headers=headers,method="POST")
+        try:
+            with urllib.request.urlopen(req,timeout=timeout) as res:
+                data=res.read(4_000_001)
+            if len(data)>4_000_000:
+                raise RequestError(name+" 返回内容过长，请拆分生成任务。")
+            return json.loads(data)
+        except urllib.error.HTTPError as exc:
+            if openai and exc.code==429:
+                message=exc.read(16384)
+                if any(code in message for code in (b"insufficient_quota",b"credit_balance_exhausted",b"billing_hard_limit")):
+                    hint[429]="可用额度不足或达到密钥限额，请检查 API 账单"
+            raise RequestError(f"{name} HTTP {exc.code} · "+hint.get(exc.code,"请求未成功")) from None
+        except TimeoutError:
+            raise RequestError(name+" 请求超时，项目没有改动。") from None
+        except (OSError,http.client.HTTPException,urllib.error.URLError) as exc:
+            if isinstance(getattr(exc,"reason",None),TimeoutError):
+                raise RequestError(name+" 请求超时，项目没有改动。") from None
+            raise RequestError("无法连接 "+name+"，请检查网络和系统证书。") from None
+        except ValueError:
+            raise RequestError(name+" 返回内容无法解析。") from None
+    parsed=urllib.parse.urlsplit(url)
+    conn_cls=http.client.HTTPConnection if parsed.scheme=="http" else http.client.HTTPSConnection
+    conn=conn_cls(parsed.netloc,timeout=timeout)
     try:
-        conn.request("POST",path,json.dumps(body,ensure_ascii=False).encode(),
-                     {"Content-Type":"application/json","Authorization":"Bearer "+key})
+        conn.request("POST",parsed.path+(("?"+parsed.query) if parsed.query else ""),payload_bytes,headers)
         res=conn.getresponse()
         if res.status!=200:
-            hint={400:"请求格式或上下文长度不符合模型要求",401:"密钥无效，请重新填写",402:"余额不足，请检查充值状态",
-                  403:"访问被拒绝",422:"请检查模型或生成参数",429:"请求过于频繁，请稍后重试",
-                  500:"服务暂时异常",503:"服务繁忙，请稍后重试"}
-            if openai:
-                hint[403]="请检查模型访问权限和 Responses 写入权限"
-                hint[404]="模型不可用，请检查项目权限"
-                if res.status==429:
-                    message=res.read(16384)
-                    if any(code in message for code in (b"insufficient_quota",b"credit_balance_exhausted",b"billing_hard_limit")):
-                        hint[429]="可用额度不足或达到密钥限额，请检查 API 账单"
+            if openai and res.status==429:
+                message=res.read(16384)
+                if any(code in message for code in (b"insufficient_quota",b"credit_balance_exhausted",b"billing_hard_limit")):
+                    hint[429]="可用额度不足或达到密钥限额，请检查 API 账单"
             raise RequestError(f"{name} HTTP {res.status} · "+hint.get(res.status,"请求未成功"))
         data=res.read(4_000_001)
         if len(data)>4_000_000:

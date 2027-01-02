@@ -1,0 +1,9 @@
+.env
+data/
+config/
+.git/
+.tools/
+build/
+__pycache__/
+*.pyc
+godot.zip

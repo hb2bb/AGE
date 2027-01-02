@@ -10,3 +10,7 @@ release/
 .age-studio/
 exports/
 web/node_modules/
+.env
+data/
+config/
+godot.zip
