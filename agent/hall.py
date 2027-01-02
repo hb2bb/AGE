@@ -4,6 +4,7 @@ import hashlib
 import json
 import secrets
 import sqlite3
+import threading
 import time
 import zlib
 
@@ -25,6 +26,7 @@ class Hall:
     def __init__(self, gateway=None):
         self.gateway = gateway
         self.accounts = {}
+        self.poster_lock = threading.Lock()
         root = workspace.home(age)
         root.mkdir(parents=True, exist_ok=True)
         (root / ".gdignore").touch()
@@ -46,6 +48,7 @@ class Hall:
                 CREATE INDEX IF NOT EXISTS by_game ON journal(game,id);
                 CREATE TABLE IF NOT EXISTS published_turns(
                     entry INTEGER PRIMARY KEY, thread INTEGER NOT NULL, turn INTEGER NOT NULL);
+                CREATE TABLE IF NOT EXISTS posters(revision TEXT PRIMARY KEY, frame BLOB NOT NULL);
                 CREATE TABLE IF NOT EXISTS packages(revision TEXT PRIMARY KEY, payload BLOB NOT NULL);
             """)
 
@@ -143,6 +146,8 @@ class Hall:
 
     def finish(self, uid, entry, data, turn=None):
         pkg = data.get("pkg")
+        if entry and pkg and turn and turn.after:
+            self.poster(pkg,turn.after["game"].get("cover",""))
         with self.db() as db:
             if turn:
                 turn.finish(db,data)
@@ -196,13 +201,31 @@ class Hall:
                                       status="ready", game=item["game"], title=item["title"], detail=item["detail"]))
         return sorted(items, key=lambda i:i["stamp"], reverse=True)
 
-    def play(self, uid, entry):
+    def poster(self, pkg, cover=""):
+        revision=pkg["revision"]
+        # Never hold a database transaction while the isolated renderer runs.
+        with self.poster_lock:
+            with self.db() as db:
+                cached=db.execute("SELECT frame FROM posters WHERE revision=?",(revision,)).fetchone()
+            if cached:
+                return json.loads(zlib.decompress(cached[0]))
+            result=age.content.make_poster(pkg,cover)
+            if result["kind"]!="placeholder":
+                frame=zlib.compress(json.dumps(result,ensure_ascii=False,allow_nan=False).encode())
+                with self.db() as db:
+                    db.execute("INSERT OR IGNORE INTO posters VALUES(?,?)",(revision,frame))
+            return result
+
+    def play(self, uid, entry, *, poster=False):
         age.check(type(entry) is int and 0 < entry < 2**63, "无效作品")
         with self.db() as db:
-            row = db.execute("""SELECT payload FROM packages JOIN journal USING(revision)
+            row = db.execute("""SELECT CASE WHEN ? AND frame IS NOT NULL THEN frame ELSE payload END,
+                                     frame IS NOT NULL FROM packages JOIN journal USING(revision)
+                              LEFT JOIN posters USING(revision)
                               WHERE id=? AND status='ready' AND
                               (uid=? OR NOT EXISTS (SELECT 1 FROM journal newer WHERE
                                newer.game=journal.game AND newer.status='ready' AND newer.id>journal.id))""",
-                             (entry,uid)).fetchone()
+                             (poster,entry,uid)).fetchone()
             age.check(row, "没有可试玩的版本")
-            return json.loads(zlib.decompress(row[0]))
+        result=json.loads(zlib.decompress(row[0]))
+        return self.poster(result) if poster and not row[1] else result

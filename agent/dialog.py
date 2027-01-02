@@ -46,14 +46,16 @@ target 是次数。仅 garden 支持 skill 和 hero，arena 支持 weapon。base
 不要使用外部调用、工具、全局变量或其他函数。没有自定义规则需求时不要添加 script。"""
     if author:
         policy=age.content.PROMPT
-        if payload.get("source"):
+        if payload.get("phase")=="cover":
+            policy+="\n本轮单独补做游戏封面。参考项目标题、操作、创意和 sprites 里的精灵名称及尺寸。只返回 patch 的 cover 字符串，实现独立的 function cover(config)，横版 512×288。不要返回其他字段。"
+        elif payload.get("source"):
             policy+="\n"+age.content.EDIT_PROMPT
         if payload.get("complete"):
             policy+="\n"+creative.BUILD
             if payload.get("phase")=="simulation":
-                policy+="\n本轮为完整可运行项目的第一阶段，只提交 title controls palette config simulation replay 和可选的 simulation、test 模块。适合自动操作时提供基于状态的 play 函数。预留事件与绘图状态。view 和 art 由下一阶段制作。"
+                policy+="\n本轮为完整可运行项目的第一阶段，只提交 title controls palette config simulation replay 和可选的 simulation、test 模块。适合自动操作时提供基于状态的 play 函数。预留事件与绘图状态。view、art 和 cover 由下一阶段制作。"
             elif payload.get("phase")=="presentation":
-                policy+="\n本轮为第二阶段，playtest 包含已运行的无渲染试玩数据。结合 event_counts 中的实际事件及玩法状态完成 view 和 art 的全部资源、界面、动画和声音。保留已有模拟与测试。"
+                policy+="\n本轮为第二阶段，playtest 包含已运行的无渲染试玩数据。结合 event_counts 中的实际事件及玩法状态完成 view、art 和 cover 的全部资源、界面、动画、声音和专属大厅封面。保留已有模拟与测试。"
     elif discuss:
         policy=creative.PROMPT
     limit=timeout if timeout is not None else (age.content.AUTHOR_SECONDS if author else 150)

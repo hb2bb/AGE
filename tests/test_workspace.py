@@ -20,6 +20,7 @@ class WorkspaceTest(unittest.TestCase):
         fields["modules"]=dict(simulation=dict(actions="function amount(s){return s.value}"))
         fields["simulation"]=fields["simulation"].replace("+=s.value","+=amount(s)")
         art={k:fields.pop(k) for k in ("view","art")}
+        art["cover"]="function cover(){sprite('spark',256,144,90)}"
         art["art"]="""function assets(){return {sprites:{spark:AGE.sheet(8,8,['#bb8844'],2,90,
         (p,i)=>{p.disk(4,4,3,0);p.box(2,2,3,2,'.');p.dot(3+i,3,0)})},sounds:{echo:AGE.fx(100,560,230,.1)}}}"""
         with patch.object(dialog,"ask",side_effect=[("讨论",dict(title="双环",idea="双击")),
@@ -92,9 +93,12 @@ function update(s){s.tick=(s.tick||0)+1;if(s.tick>=60){s.pulse=42;s.result='END'
         good=fields["simulation"]
         fields["simulation"]=good.replace("+=s.value","+=1")
         stages=[]
-        with patch.object(dialog,"ask",side_effect=[("初稿",fields),("修复",dict(simulation=good)),("表现",art)]) as ask:
+        with patch.object(dialog,"ask",side_effect=[("初稿",fields),("修复",dict(simulation=good)),("表现",art),
+                ("封面",dict(cover="function cover(){circle(256,144,80,'#ffaa33')}"))]) as ask:
             result=dialog.dispatch(dict(op="generate",id="rings",message="双击",staged=True),stages.append)
-        self.assertEqual(stages,["simulation","test","repair","test","presentation","validate"])
+        self.assertEqual(stages,["simulation","test","repair","test","presentation","validate","cover"])
+        self.assertIn("cover",result["pkg"]["game"])
+        self.assertEqual(ask.call_args.args[0]["phase"],"cover")
         self.assertIn("pulse 预期 6，实际 2",ask.call_args_list[1].args[0]["repair"])
         self.assertEqual(result["pkg"]["game"]["simulation"],good)
         self.assertFalse(age.directory("rings").exists())

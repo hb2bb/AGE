@@ -32,6 +32,7 @@ const {strict:assert}=require("assert");
     const card=bob.locator("#cards .hallCard").filter({hasText:"回声环"});
     await card.waitFor({timeout:20000});
     assert.doesNotMatch(await card.innerText(),/alice/);
+    await card.locator('canvas[data-kind="cover"]').waitFor();
     await card.click();
     await bob.waitForSelector("#publicCover",{state:"hidden"});
     assert.ok(!await bob.isVisible("#viewOrigin"));

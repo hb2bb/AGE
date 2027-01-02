@@ -17,8 +17,11 @@ def respond(payload,**opts):
     if payload.get("phase")=="simulation":
         return "模拟完成",{k:v for k,v in echo_game().items() if k not in ("view","art")}
     if payload.get("phase")=="presentation":
-        return "完成",{k:v for k,v in echo_game().items() if k in ("view","art")}
-    return "已编辑",dict(title="声波港")
+        return "完成",dict(view=echo_game()["view"],art=echo_game()["art"],
+                            cover="""function cover(c){rect(0,0,W,H,'#101539');
+                            for(let i=7;i>0;i--)circle(W/2,H/2,20*i,i%2?'#38dcca':'#101539');
+                            sprite('spark',W/2,H/2,30)}""")
+    return "已编辑",dict(title="声波港",edits=[dict(field="cover",find="#38dcca",replace="#ff8256")])
 
 
 class BrowserTest(unittest.TestCase):

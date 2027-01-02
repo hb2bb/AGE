@@ -6,7 +6,7 @@ let showTranscript;
   const filter=$("actorFilter"),search=$("chatFilter"),files=$("fileChoice");
   const op={discuss:"创意讨论",generate:"生成游戏",author:"修改游戏",commit:"保存游戏",playtest:"自动试玩"};
   const state={pending:"处理中",failed:"失败",blocked:"已拦截",interrupted:"已中断"};
-  const phases={simulation:"玩法与测试",presentation:"美术与表现",repair:"自动修复",author:"项目修改"};
+  const phases={simulation:"玩法与测试",presentation:"美术与表现",cover:"专属封面",repair:"自动修复",author:"项目修改"};
   const when=t=>new Date(t*1000).toLocaleString("zh-CN",{hour12:false});
   let items=[],selected=null,request=0,detail=0,inspection=0,content={};
   function showFile(){
@@ -52,7 +52,7 @@ let showTranscript;
         result.steps.forEach((step,i)=>{
           const tag=(i+1)+" · "+phases[step.stage];
           outputs[tag+" · 返回内容"]=JSON.stringify({reply:step.reply,patch:step.patch},null,2);
-          for(const [key,file] of Object.entries({simulation:"simulation.js",view:"view.js",art:"assets.js"})){
+          for(const [key,file] of Object.entries({simulation:"simulation.js",view:"view.js",art:"assets.js",cover:"cover.js"})){
             if(typeof step.patch[key]==="string")outputs[tag+" · "+file]=step.patch[key];
           }
         });

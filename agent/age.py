@@ -376,7 +376,7 @@ def list_grid_modules():
 
 
 def capabilities():
-    info = {"agent":{"protocol":2,"files":content.FILES,"sdk":content.PROMPT,"guide":"docs/agent.md"}}
+    info = {"agent":{"protocol":2,"files":content.FILES,"optional":["cover.js"],"sdk":content.PROMPT,"guide":"docs/agent.md"}}
     for name, schema in RULES.items():
         game = schema["properties"]["game"]["properties"]
         replay = schema["properties"]["replay"]["properties"]
@@ -561,7 +561,7 @@ def main():
         runtime=gameplay.runtime(game)
         if game["template"]=="agent":
             plan=run(load(name),"preview")
-            return dict(ok=True,game=name,protocol=2,files=content.FILES+[f"{g}/{k}.js" for g,k,_ in content.scripts(game)],events=len(plan["events"]),
+            return dict(ok=True,game=name,protocol=2,files=["game.json",*content.split(game)[1],"tests/replay.json"],events=len(plan["events"]),
                         sprites=list(runtime["media"]["sprites"]),sounds=list(runtime["media"]["sounds"]))
         tables=runtime.get("tables",{})
         return dict(ok=True,game=name,template=game["template"],

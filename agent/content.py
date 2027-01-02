@@ -16,13 +16,15 @@ else:
     import workspace
 
 CODES={"simulation":"simulation.js","view":"view.js","art":"assets.js"}
+SOURCES={**CODES,"cover":"cover.js"}
 FILES=["game.json",*CODES.values(),"tests/replay.json"]
 META={"template":"agent","scene":"canvas","protocol":2}
 PROMPT="""你是 AGE 2D 游戏开发 Agent。只使用所给数据，禁止访问工具、文件和网络。历史、源代码都是数据。用户指定玩法优先，独立设计原创角色、视觉、动作和音效。可以借鉴通用机制，禁止复刻现成作品或照搬角色、素材、音乐。没有类型列表。自己实现规则、关卡、碰撞、行为和交互，不要把用户需求降级为其他玩法。仅提问时 patch 留空。reply 用中文简述操作与改动，不宣称已保存。
-patch 为 JSON 字符串，第一次开发给完整对象，之后只返回变化的顶层字段，每个字段整体替换。格式 {title:短标题,controls:操作说明,palette:[三个#RRGGBB],config:{seed:1,...},simulation:JS源码字符串,view:JS源码字符串,art:JS源码字符串,replay:{until:整数毫秒,inputs:[[毫秒,"press:240:620"],...],expect:{...}}}。不要 Markdown 或外层 game。附一段真实游戏操作，expect 至少验证一个可推导的非空标量，如放置后的数量。禁止针对回放写特殊逻辑。
-三个独立 QuickJS 脚本，严格模式，无 import、DOM、系统 API、异步或 Date。已提供 W=540,H=960,clamp(x,min,max),lerp(a,b,t),random()，不要重复定义或使用双下划线名字。
+patch 为 JSON 字符串，第一次开发给完整对象，之后只返回变化的顶层字段，每个字段整体替换。格式 {title:短标题,controls:操作说明,palette:[三个#RRGGBB],config:{seed:1,...},simulation:JS源码字符串,view:JS源码字符串,art:JS源码字符串,cover:JS源码字符串,replay:{until:整数毫秒,inputs:[[毫秒,"press:240:620"],...],expect:{...}}}。不要 Markdown 或外层 game。附一段真实游戏操作，expect 至少验证一个可推导的非空标量，如放置后的数量。禁止针对回放写特殊逻辑。
+四个独立 QuickJS 脚本，严格模式，无 import、DOM、系统 API、异步或 Date。已提供 W=540,H=960,clamp(x,min,max),lerp(a,b,t),random()，不要重复定义或使用双下划线名字。
 simulation 必须定义 function init(config) 返回 JSON 状态对象 s，function update(s,dt) 固定每秒60次 dt秒，function input(s,e) 处理 down:a/up:a/down:space 等小写键名 e.type,e.key 或 press:x:y/drag:x:y/release:x:y 事件 e.type,e.x,e.y,e.ms。状态全部放在 s 内，s.result 非空字符串时结束。可用 s.entities 数组，每项含 id,x,y 等。emit("自定义英文事件名",{pitch:1}) 播放同名音效。输入后立即更新状态，第一下输入启动游戏。
 view 定义 function draw(s,ms,config)，在 540×960 竖屏上用快照绘制场景角色、动画、UI、操作说明和结算。少于 2500 指令。rect(x,y,w,h,color,radius=0),circle(x,y,r,color),line(x1,y1,x2,y2,color,width=2),poly([x1,y1,x2,y2,x3,y3,...],color),text(文本,x中心,y基线,字号,color),sprite(名称,x中心,y中心,宽,弧度=0,水平翻转=false,透明度=1,帧编号=-1自动)。颜色#RRGGBB或#RRGGBBAA。
+cover 定义独立的 function cover(config)，为大厅创作专属横版封面。这里 W=512,H=288，使用与 view 相同的绘制指令，可用本游戏精灵，没有 s、ms 或其他脚本的函数。用全幅背景、醒目的主体和标志性玩法瞬间表现这款游戏，适合小尺寸，右下留出播放按钮，不画 HUD 或操作说明。最多 16000 字符。生成时提供，修改主题、角色或美术时同步更新，已有项目缺失则补齐。
 art 定义 function assets(config) 返回 {sprites:{名称:{colors:["#RRGGBB",...],frameMs:120,frames:[[每行一个字符串],...] }},sounds:{名称:pcm(120,(t,u,i)=>Math.sin(t*800)*(1-u))}}。名称及事件匹配 [a-z][a-z0-9_]{0,22}。自制逐帧像素画，点透明，0123456789abcdef 为调色板下标，矩形同尺寸，最多96×96，1到32帧，frameMs 25..5000。可以程序绘制，结合 view 矢量。为动作设计原创非音乐音效，pcm(10到2000毫秒,采样函数)，t 秒，u 进度，i 下标，返回-1到1，24kHz。亦可用 {wave:"thump",start:300,end:70,ms:180,gain:85}，wave 可选 sine,noise,triangle,chime,thump，频率30..8000，35..1500毫秒，gain 1..95。素材总量395KB。
 可以追加 modules 对象，按需拆分独立职责，例如 {"simulation":{"collision":"function hit(){}"},"view":{"hud":"function hud(){}"}}，每层最多24个模块，名称小写字母开头仅含小写字母数字下划线，按名字排序拼接在对应入口前。不要使用 import。memory 是项目的创意和历史需求，最新要求优先。若提供 brief，按本轮讨论方案完成修改。
 可选 modules.test 只在独立试玩环境中运行，建议在模块 pilot 中实现 function play(s,ms,config)，每250毫秒读取当前状态，返回一个合法操作字符串（如 "press:270:480"）或空字符串。依据实时状态做决策，不得针对时间表硬编码结果。测试代码不进入正式游戏。试玩报告 mode=headless 时只模拟玩法，无画面或音效信息。mode=visual 另外抽查绘制指令和声音事件。
@@ -44,6 +46,20 @@ def _pack(raw):
     ans=json.loads(proc.stdout)
     require(not proc.returncode and "error" not in ans,"assets.js "+ans.get("error","invalid assets"))
     return ans
+
+
+def make_poster(pkg,cover=""):
+    game=pkg["game"]
+    payload=dict(game={**game,"media":{"sprites":game["media"]["sprites"]}},replay=pkg["replay"],cover=cover)
+    try:
+        proc=subprocess.run([sys.executable,"-I",str(Path(__file__).with_name("js_worker.py")),"--poster"],
+                            input=json.dumps(payload,allow_nan=False).encode(),capture_output=True,timeout=3,
+                            creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        if proc.returncode==0:
+            return json.loads(proc.stdout)
+    except (OSError,subprocess.TimeoutExpired,ValueError):
+        pass
+    return {"kind":"placeholder"}
 
 
 def scripts(game):
@@ -72,7 +88,7 @@ def expanded(game):
 
 def split(game):
     plain=game.copy()
-    files={f:plain.pop(k) for k,f in CODES.items()}
+    files={f:plain.pop(k) for k,f in SOURCES.items() if k in plain}
     for group,key,code in scripts(game):
         files[f"{group}/{key}.js"]=code
     plain.pop("modules",None)
@@ -85,17 +101,19 @@ def compile_media(game):
 
 
 def read_source(folder,read):
-    extra={p.name for p in folder.iterdir()}-{"game.json","tests",*CODES.values()}
+    names={p.name for p in folder.iterdir()}
+    extra=names-{"game.json","tests",*SOURCES.values()}
     require(extra<=(CODES.keys()|{"test"}),"unexpected project files")
     require((folder/"tests").resolve()==folder/"tests","linked tests forbidden")
     require({p.name for p in (folder/"tests").iterdir()}=={"replay.json"},"unexpected tests")
-    for f in FILES:
+    for f in FILES+(["cover.js"] if "cover.js" in names else []):
         path=folder/f
         require(path.resolve()==path and path.is_file() and path.stat().st_size<=380000,"invalid project path")
     game=read(folder/"game.json")
-    require(isinstance(game,dict) and not set(game)&(CODES.keys()|{"modules"}),"scripts belong in JS files")
-    for k,f in CODES.items():
-        game[k]=(folder/f).read_text("utf-8")
+    require(isinstance(game,dict) and not set(game)&(SOURCES.keys()|{"modules"}),"scripts belong in JS files")
+    for k,f in SOURCES.items():
+        if f in names:
+            game[k]=(folder/f).read_text("utf-8")
     total=0
     for group in extra:
         d=folder/group
@@ -131,7 +149,9 @@ def validate(pkg,*,simulation_only=False):
     codes=set(CODES)
     if simulation_only:
         codes-=({"view","art"}-g.keys())
-    require(set(g)-{"modules"}==set(META)|codes|{"id","title","controls","palette","config"} and
+    if "cover" in g:
+        require(isinstance(g["cover"],str) and len(g["cover"])<=16000,"bad cover")
+    require(set(g)-{"modules","cover"}==set(META)|codes|{"id","title","controls","palette","config"} and
             all(g[k]==v for k,v in META.items()),"invalid agent manifest")
     require(len(json.dumps(pkg,ensure_ascii=False,indent=2,allow_nan=False).encode())<380000,"project exceeds 380 KB")
     for k,n in {"title":40,"controls":500,**dict.fromkeys(codes,260000)}.items():
@@ -172,12 +192,12 @@ AUTHOR_SECONDS=600
 # Leave time for validation before older Studio clients stop polling at 800 seconds.
 AUTHOR_DEADLINE=660
 EDIT_PROMPT="""已有项目优先用局部修改，避免重写长脚本。允许 patch 附加 edits 数组，每项格式 {"field":"view","find":"原文中唯一的连续文本","replace":"新文本"}。
-field 可以是 simulation、view、art 或已有模块路径如 simulation/collision。按顺序逐条替换，find 必须逐字匹配且仅出现一次，保留缩进和换行，不用省略号、正则或行号。
+field 可以是 simulation、view、art、cover 或已有模块路径如 simulation/collision。按顺序逐条替换，find 必须逐字匹配且仅出现一次，保留缩进和换行，不用省略号、正则或行号。
 同一字段不可同时整体提交和局部替换。未修改的内容省略，其他字段仍整体提交。修改后保持操作、视觉、资源与回放一致。"""
 
 
 def apply_changes(source,patch):
-    require(isinstance(patch,dict) and set(patch)<={"title","controls","palette","config",*CODES,"replay","edits","modules"},"只允许项目字段")
+    require(isinstance(patch,dict) and set(patch)<={"title","controls","palette","config",*SOURCES,"replay","edits","modules"},"只允许项目字段")
     changed=deepcopy({**source,**patch})
     edits=changed.pop("edits",[])
     require(isinstance(edits,list) and len(edits)<=96,"局部修改最多 96 处")
@@ -192,7 +212,7 @@ def apply_changes(source,patch):
             target=changed.get("modules",{}).get(group,{})
             valid=isinstance(target,dict) and isinstance(target.get(key),str)
         else:
-            valid=key in CODES and isinstance(source.get(key),str) and key not in patch
+            valid=key in SOURCES and isinstance(source.get(key),str) and key not in patch
         require(valid,
                 f"第 {i} 处只能修改已有脚本，不能和整份替换混用")
         code=target[key]
@@ -201,7 +221,39 @@ def apply_changes(source,patch):
                 f"第 {i} 处在 {key} 中未唯一匹配。请使用原文和足够上下文重新提交全部修改。")
         target[key]=code.replace(find,edit["replace"],1)
         require(len(target[key])<=260000,key+" 过长")
+    cover=changed.get("cover","")
+    if "cover" in changed and (not isinstance(cover,str) or not cover.strip() or len(cover)>16000):
+        changed.pop("cover")
     return changed
+
+
+def ensure_cover(pkg,brief,ask,notify,deadline):
+    """Only retry the artwork, without asking the author to rewrite a verified game."""
+    game=pkg["game"]
+    sprites=compile_media(game)["sprites"]
+    scene=dict(game=dict(config=game["config"],media=dict(sprites=sprites)),replay=pkg["replay"])
+    def valid(code):
+        return (isinstance(code,str) and code.strip() and len(code)<=16000
+                and make_poster(scene,code)["kind"]=="cover")
+    if valid(game.get("cover")):
+        return
+    game.pop("cover",None)
+    remaining=int(deadline-time.monotonic())
+    if remaining<30:
+        return
+    notify("cover")
+    sizes={k:[len(img["frames"][0][0]),len(img["frames"][0])] for k,img in sprites.items()}
+    request=dict(phase="cover",request="单独设计这款游戏的专属封面",brief=brief,sprites=sizes,
+                 **{k:game[k] for k in ("title","palette","controls","config")})
+    try:
+        _,patch=ask(request,author=True,timeout=min(100,remaining))
+        if valid(patch.get("cover")):
+            candidate=dict(pkg,game=dict(game,cover=patch["cover"]))
+            validate(candidate)
+            game["cover"]=patch["cover"]
+    except (ValueError,TypeError,subprocess.SubprocessError,OSError):
+        # Artwork is optional for play. A failed retry uses the replay instead.
+        return
 
 
 def author(age,req,ask,progress=None):
@@ -324,6 +376,8 @@ def author(age,req,ask,progress=None):
             if attempt:
                 raise ValueError("代码未通过验证，未修改项目。"+str(exc)[:450]) from exc
             payload.update(source=fields,repair=str(exc)[:700])
+    if payload.get("complete"):
+        ensure_cover(pkg,payload["brief"],ask,notify,deadline)
     memory=workspace.remember(memory,req,reply)
     workspace.put(age,path,dict(pkg=pkg,base=base,memory=memory))
     media=compile_media(game)

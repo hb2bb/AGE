@@ -54,9 +54,28 @@ function update(s){s.n++;if(s.n%30===0)emit('tick');if(s.n===75)s.result='WIN'}
         self.assertEqual([x["ms"] for x in win["events"]],[500,1000])
         self.assertEqual(frozen,dict(win,events=[]))
 
+    def test_cover_isolated_and_invalid_art_uses_replay(self):
+        game=echo_game()
+        replay=game.pop("replay")
+        game["media"]=age.content.compile_media(game)
+        pkg=dict(game=game,replay=replay)
+        frame=age.content.make_poster(pkg)
+        self.assertEqual(frame["kind"],"replay")
+        self.assertEqual(frame["commands"][1][3],6)
+        for code in ("throw Error()", "while(true){}", "function cover(){}",
+                     "function cover(){sprite('absent',10,10,10)}",
+                     "function cover(){rect(0,0,W,H,'bad')}"):
+            self.assertEqual(age.content.make_poster(pkg,code),frame)
+        game["simulation"]=game["view"]="throw Error()"
+        art=age.content.make_poster(pkg,"function cover(c){rect(0,0,W,H,'#555555');c.value=0}")
+        self.assertEqual(art["kind"],"cover")
+        self.assertEqual(art["sprites"],{})
+        self.assertEqual(game["config"]["value"],3)
+        self.assertEqual(age.content.make_poster(pkg)["kind"],"placeholder")
+
     def test_headless_never_needs_art_or_view(self):
         game,replay=age.source.read_source(age.ROOT/"games/tide-watch",age.read)
-        game.update(view="throw Error('no view')",art="throw Error('no assets')")
+        game.update(cover="throw Error('no cover')",view="throw Error('no view')",art="throw Error('no assets')")
         pkg=dict(game=game,replay=replay)
         with patch.object(age.content,"compile_media",side_effect=AssertionError("compiled media")):
             report=age.qa.run(age,pkg)["report"]

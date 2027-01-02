@@ -65,6 +65,7 @@ class ProviderTest(unittest.TestCase):
         provider.save(self.cfg)
         sample=echo_game()
         media={k:sample.pop(k) for k in ("view","art")}
+        media["cover"]="function cover(){rect(0,0,W,H,'#264684');circle(256,144,90,'#ffc688')}"
         self.request.side_effect=[result(dict(reply="方案",patch=dict(title="回声环"))),
                                   result(dict(reply="玩法",patch=sample)),
                                   result(dict(reply="画面",patch=media))]

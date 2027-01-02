@@ -25,7 +25,14 @@ def examples():
         raise ValueError("Build from the repository examples without AGE_GAMES_DIR")
     names=("ds-prism","ds-grove","sky-reef","ds-pulse","ds-orbit","ds-tide",
            "tide-watch","star-candy","iron-dawn")
-    return {name:webstudio.playable(webstudio.read_project(name)) for name in names}
+    result={}
+    for name in names:
+        source=webstudio.read_project(name)
+        pkg=webstudio.playable(source)
+        pkg["poster"]=age.content.make_poster(pkg,source["game"].get("cover",""))
+        age.check(pkg["poster"]["kind"]!="placeholder","缺少样例封面 "+name)
+        result[name]=pkg
+    return result
 
 
 def build(path):

@@ -28,7 +28,7 @@ const gallery=(()=>{
       b.classList.toggle("active",active);b.setAttribute("aria-pressed",active);
     }
     const old=window.scrollY;
-    cards.replaceChildren();
+    posters.reset();cards.replaceChildren();
     $("hallInfo").textContent=found.length+(personal?" 条":" 款");
     if(!found.length){
       const box=el("div","empty");
@@ -43,7 +43,7 @@ const gallery=(()=>{
         const card=el("button","hallCard");
         card.disabled=item.status!=="ready";
         const art=el("div","poster");
-        art.append(drawCover(item));
+        art.append(posters.draw(item));
         const meta=el("div","cardMeta");
         if(personal){
           meta.append(el("span","","#"+item.id+" · "+actions[item.op]+" · "+states[item.status]));

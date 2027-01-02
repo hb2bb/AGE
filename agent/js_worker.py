@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/".tools/python"))
 import quickjs
 
-BASE=r"""
+COMMON=r"""
 "use strict";
 globalThis.Date=undefined;
 globalThis.eval=undefined;
@@ -21,7 +21,6 @@ function seed(n){__seed=Number(n)>>>0}
 function random(){__seed=(Math.imul(__seed,1664525)+1013904223)>>>0;return __seed/4294967296}
 Math.random=random;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), lerp=(a,b,k)=>a+(b-a)*k;
-const W=540,H=960;
 const AGE=Object.freeze({
   hit:(a,b)=>Math.abs(a.x-b.x)*2<a.w+b.w && Math.abs(a.y-b.y)*2<a.h+b.h,
   beat:(ms,bpm)=>ms*bpm/60000,
@@ -56,6 +55,7 @@ const AGE=Object.freeze({
   }
 });
 """
+BASE=COMMON+"const W=540,H=960;\n"
 SIM=r"""
 let __s,__at=0,__tick=0,__cfg,__events=[];
 function emit(kind,data={}){if(__events.length>=256)throw Error("event limit");__events.push({...data,ms:__at,kind})}
@@ -83,7 +83,7 @@ function __call(raw) {
   return JSON.stringify({state:__s,time:__at,events:__events});
 }
 """
-VIEW=r"""
+DRAW=r"""
 let __list=[];
 function __draw(k,args){if(__list.length>=2500)throw Error("draw limit");__list.push([k,...args])}
 const rect=(x,y,w,h,c,r=0)=>__draw("rect",[x,y,w,h,c,r]);
@@ -92,6 +92,15 @@ const line=(x,y,u,v,c,w=2)=>__draw("line",[x,y,u,v,c,w]);
 const text=(s,x,y,size,c)=>__draw("text",[String(s),x,y,size,c]);
 const poly=(points,c)=>__draw("poly",[points,c]);
 const sprite=(id,x,y,w,angle=0,flip=false,alpha=1,frame=-1)=>__draw("sprite",[id,x,y,w,angle,!!flip,alpha,frame]);
+"""
+COVER=r"""const W=512,H=288;""" + DRAW+r"""
+function __poster(raw){
+  __list=[];seed(1);
+  cover(JSON.parse(raw));
+  return JSON.stringify(__list);
+}
+"""
+VIEW=DRAW+r"""
 function __paint(raw){
   const p=JSON.parse(raw);__list=[];seed(p.ms+1);
   draw(p.state,p.ms,p.config);
@@ -119,12 +128,12 @@ def require(value,msg):
         raise ValueError(msg)
 
 
-def vm(js,host,entry,seconds=.08):
+def vm(js,host,entry,seconds=.08,*,base=BASE):
     ctx=quickjs.Context()
     ctx.set_max_stack_size(512*1024)
     ctx.set_memory_limit(32*1024*1024)
     ctx.set_time_limit(seconds)
-    ctx.eval(BASE+host+"\n"+js)
+    ctx.eval(base+host+"\n"+js)
     fn=ctx.get(entry)
     def call(payload):
         out=fn(dump(payload))
@@ -235,6 +244,53 @@ class Game(Simulation):
         return {"commands":validate_frame(cmds,self.game["media"]["sprites"])}
 
 
+def poster_frame(game,commands,kind,ms):
+    sprites=game["media"]["sprites"]
+    validate_frame(commands,sprites)
+    used={cmd[1]:sprites[cmd[1]] for cmd in commands if cmd[0]=="sprite"}
+    frame=dict(kind=kind,commands=commands,sprites=used,ms=ms)
+    require(len(dump(frame).encode())<=950000,"poster too large")
+    return frame
+
+
+def poster(pkg):
+    """Flatten a cover or an independent replay into static, validated drawing data."""
+    game,replay=pkg["game"],pkg["replay"]
+    if pkg.get("cover"):
+        try:
+            commands=vm(pkg["cover"],COVER,"__poster",base=COMMON)(game["config"])
+            return poster_frame(game,commands,"cover",0)
+        except Exception:
+            # Broken artwork cannot prevent publication or mutate the replay VM.
+            pass
+    if "simulation" not in game:
+        return {"kind":"placeholder"}
+    player=Game(game)
+    player.request(dict(boot=True,config=game["config"]))
+    actions=iter(replay["inputs"][:128])
+    action=next(actions,None)
+    end=min(5000,replay["until"])
+    best=None
+    try:
+        for target in sorted({end//3,2*end//3,end}):
+            while action and action[0]<=target and not player.latest["state"].get("result"):
+                player.request(dict(ms=action[0],action=action[1]))
+                action=next(actions,None)
+            player.request(dict(ms=target))
+            done=player.latest["state"].get("result")
+            if done and best:
+                break
+            frame=poster_frame(game,player.request(dict(draw=True))["commands"],"replay",player.latest["time"])
+            if not best or len(frame["commands"])>=len(best["commands"]):
+                best=frame
+            if done:
+                break
+    except Exception:
+        if not best:
+            raise
+    return best
+
+
 def number_or_time(x):
     return type(x)==int and 0<=x<=2147483647
 
@@ -258,9 +314,9 @@ def serve():
 
 
 if __name__=="__main__":
-    if "--assets" in sys.argv:
+    if "--assets" in sys.argv or "--poster" in sys.argv:
         try:
-            sys.stdout.buffer.write(dump(make_assets(json.load(sys.stdin.buffer))).encode())
+            sys.stdout.buffer.write(dump((poster if "--poster" in sys.argv else make_assets)(json.load(sys.stdin.buffer))).encode())
         except Exception as exc:
             sys.stdout.buffer.write(dump({"error":str(exc)[:900]}).encode("utf-8","replace"))
             sys.exit(1)

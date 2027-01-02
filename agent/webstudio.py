@@ -243,15 +243,26 @@ class Studio(ThreadingHTTPServer):
             if op=="hall":
                 self.monitor.visit(uid,"hall")
             return dict(items=entries)
-        if op=="arcade":
+        if op in ("arcade","poster"):
             if req.get("entry"):
+                if op=="poster":
+                    return self.hall.play(uid,req["entry"],poster=True)
                 pkg=self.hall.play(uid,req["entry"])
             else:
                 age.check(not self.gateway or req["game"] in self.examples,"请从大厅选择已发布的游戏。")
                 with self.hall.db() as db:
                     newer=db.execute("SELECT 1 FROM journal WHERE game=? AND status='ready' LIMIT 1",(req["game"],))
                     age.check(not newer.fetchone(),"大厅版本已更新，请重新打开大厅。")
-                pkg=self.examples.get(req["game"]) or playable(read_project(req["game"]))
+                if req["game"] in self.examples:
+                    pkg=self.examples[req["game"]].copy()
+                    frame=pkg.pop("poster",None)
+                    if op=="poster":
+                        return frame or self.hall.poster(pkg)
+                else:
+                    source=read_project(req["game"])
+                    pkg=playable(source)
+                    if op=="poster":
+                        return self.hall.poster(pkg,source["game"].get("cover",""))
             self.monitor.visit(uid,"arcade",pkg)
             return dict(pkg=pkg)
         if op=="aiStatus":

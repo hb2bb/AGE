@@ -208,7 +208,14 @@ class HallTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call(self.b,"aiSave",config=provider.DEFAULTS)
         item,=self.call(self.a,"hall")["items"]
+        with patch.object(age.content,"make_poster",side_effect=AssertionError("must be cached")):
+            art=self.call(self.a,"poster",entry=item["id"])
+        self.assertEqual(art["kind"],"cover")
+        self.assertEqual(art["commands"][0][3:5],[512,288])
+        self.assertEqual(set(art["sprites"]),{"spark"})
+        self.assertEqual(set(art),{"commands","kind","sprites","ms"})
         first=self.call(self.a,"arcade",entry=item["id"])
+        self.assertNotIn("cover",first["pkg"]["game"])
         for text in ("私人想法",project["draft"],concept["concept"],"memory","history"):
             self.assertNotIn(text,json.dumps([item,first],ensure_ascii=False))
         self.assertEqual(first["pkg"]["game"]["title"],"回声环")
@@ -224,6 +231,11 @@ class HallTest(unittest.TestCase):
         self.assertEqual(self.call(self.b,"load",game=project["game"])["pkg"]["game"]["title"],"声波港")
         latest,=self.call(self.a,"hall")["items"]
         self.assertEqual(latest["title"],"声波港")
+        self.assertNotEqual(art,self.call(self.a,"poster",entry=latest["id"]))
+        self.assertEqual(art,self.call(self.b,"poster",entry=item["id"]))
+        with self.assertRaises(ValueError):
+            self.call(self.a,"poster",entry=item["id"])
+        self.assertIn("#ff8256",(age.GAMES/project["game"]/"cover.js").read_text("utf-8"))
         report=self.call(self.a,"monitor")
         for field,expected in dict(created=1,updated=1,saved=1,author=2,generate=1,blocked=1,
                                    discuss=1,messages=4,arcade=1,players=1,authors=1).items():
@@ -239,10 +251,11 @@ class HallTest(unittest.TestCase):
         self.assertEqual([r["op"] for r in turns],["discuss","generate","author","author","commit"])
         self.assertEqual(self.call(self.a,"turnSource",id=turns[0]["id"])["brief"],concept["brief"])
         version=self.call(self.a,"turnSource",id=turns[1]["id"])
-        self.assertEqual(set(version["files"]),{"simulation.js","assets.js","view.js","game.json","tests/replay.json"})
+        self.assertEqual(set(version["files"]),{"simulation.js","assets.js","view.js","cover.js","game.json","tests/replay.json"})
         self.assertEqual([s["stage"] for s in version["steps"]],["simulation","presentation"])
         self.assertEqual(json.loads(version["files"]["game.json"])["title"],"回声环")
         edit=self.call(self.a,"turnSource",id=turns[3]["id"])
+        self.assertIn("#ff8256",edit["changes"]["cover.js"])
         self.assertIn("声波港",edit["changes"]["game.json"])
         self.assertIn("回声环",edit["changes"]["game.json"])
         self.assertEqual(self.call(self.a,"turnSource",id=turns[4]["id"])["files"],edit["files"])

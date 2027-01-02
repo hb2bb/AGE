@@ -39,4 +39,4 @@ async function api(op,data={}){
   if(body.error||!res.ok)throw Object.assign(Error(body.error||"服务未响应"),{status:res.status});
   return body;
 }
-const stages={queued:"已记录需求，正在排队",review:"正在处理",start:"正在处理",discuss:"正在整理创意",generate:"正在编写游戏",simulation:"正在实现玩法和回放",presentation:"正在制作美术、动画和音效",repair:"正在修复验证问题",test:"正在进行多组试玩",validate:"正在验证游戏与回放"};
+const stages={queued:"已记录需求，正在排队",review:"正在处理",start:"正在处理",discuss:"正在整理创意",generate:"正在编写游戏",simulation:"正在实现玩法和回放",cover:"正在绘制专属封面",presentation:"正在制作美术、动画、音效和封面",repair:"正在修复验证问题",test:"正在进行多组试玩",validate:"正在验证游戏与回放"};

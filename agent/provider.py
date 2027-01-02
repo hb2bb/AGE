@@ -347,7 +347,7 @@ expect 只能是直到 until 毫秒时 s 顶层实际存在的字段的精确相
 """
     if phase=="presentation":
         return """
-本轮只返回 patch 的 view 和 art 两个字符串。view 包含所有绘图函数、常量，不能访问 simulation 定义的任何函数和全局变量，只读快照 s。draw(s,ms,config) 需要同时支持初始帧、游戏中、结局。rect 左上坐标；poly 为扁平数字数组，颜色只能6或8位十六进制，禁用 ctx、canvas 和 CSS 色值，不能用CSS，line 宽度必须正，半径非负。字号、文字宽度和间距要适合540宽画布。确保坐标均有限。多做原创角色细节、层次光影和真实动作。
+本轮只返回 patch 的 view、art 和 cover 三个字符串。cover 独立实现 function cover(config)，横版 512×288，使用同一套绘图指令绘制本游戏的原创封面。view 包含所有绘图函数、常量，不能访问 simulation 定义的任何函数和全局变量，只读快照 s。draw(s,ms,config) 需要同时支持初始帧、游戏中、结局。rect 左上坐标；poly 为扁平数字数组，颜色只能6或8位十六进制，禁用 ctx、canvas 和 CSS 色值，不能用CSS，line 宽度必须正，半径非负。字号、文字宽度和间距要适合540宽画布。确保坐标均有限。多做原创角色细节、层次光影和真实动作。
 art 是另一个独立环境，function assets(config){return {sprites:{}, sounds:{...}}}。可全部用矢量绘制。音效建议使用 wave 对象或 AGE.fx，事件名与 simulation 内 emit 完全一致。禁止无效音效和不等长的像素行。绘图和素材中不要引用其他脚本中的变量。
 """
     return ""
@@ -406,8 +406,10 @@ def openai_answer(cfg,policy,payload,author,timeout):
             raise ValueError()
     except (ValueError,RecursionError):
         raise RequestError("OpenAI 返回的项目修改格式无效。") from None
-    if author and isinstance(patch.get("view"),str):
-        patch["view"]=expand_view_colors(patch["view"])
+    if author:
+        for field in ("view","cover"):
+            if isinstance(patch.get(field),str):
+                patch[field]=expand_view_colors(patch[field])
     return obj["reply"],patch
 
 
@@ -447,8 +449,10 @@ def answer(policy,payload,*,author,design,timeout):
             patch=json.loads(patch) if patch.strip() else {}
         if not isinstance(patch,dict):
             raise ValueError()
-        if author and isinstance(patch.get("view"),str):
-            patch["view"]=expand_view_colors(patch["view"])
+        if author:
+            for field in ("view","cover"):
+                if isinstance(patch.get(field),str):
+                    patch[field]=expand_view_colors(patch[field])
         return obj["reply"],patch
     except (TypeError,AttributeError,KeyError,IndexError,ValueError,RecursionError):
         raise RequestError("DeepSeek 未返回完整的 reply 和 patch JSON，请重试或拆分需求。") from None

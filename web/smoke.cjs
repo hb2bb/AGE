@@ -57,7 +57,7 @@ async function holdAndDrag(page,selector){
       await page.fill('#message',text);
       await go('#send');
     };
-    await page.waitForSelector('#cards .hallCard');
+    await page.waitForSelector('#cards .hallCard canvas[data-kind="cover"]');
     assert.equal(await page.isVisible('main'),false);
     assert.equal(await page.locator('#monitor,#stats,#transcripts,#turnCode').count(),0);
     assert.equal(await page.innerText('#new'),'创作游戏');
@@ -192,6 +192,9 @@ async function holdAndDrag(page,selector){
     await dashboard.selectOption('#fileChoice','simulation.js');
     assert.match(await dashboard.innerText('#fileBody'),/function init/);
     await dashboard.getByRole('button',{name:'本轮差异'}).click();
+    await dashboard.selectOption('#fileChoice','cover.js');
+    assert.match(await dashboard.innerText('#fileBody'),/#ff8256/);
+    await dashboard.selectOption('#fileChoice','game.json');
     assert.match(await dashboard.innerText('#fileBody'),/声波港/);
     assert.match(await dashboard.innerText('#fileBody'),/回声环/);
     if(process.env.AGE_STATS_SCREENSHOTS)await dashboard.screenshot({path:'build/turn-test.png'});
